@@ -20,16 +20,18 @@ import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.hubery.byd.auto.R
+import com.hubery.byd.auto.manager.AdbSwitchManager
 import com.hubery.byd.auto.manager.AppFreezeActionResult
 import com.hubery.byd.auto.manager.AppFreezeManager
 import com.hubery.byd.auto.manager.AppFreezeShell
-import com.hubery.byd.auto.manager.BydSettingsLauncher
 import com.hubery.byd.auto.manager.PermissionAutoGrantManager
 import com.hubery.byd.auto.manager.SetupStatusChecker
+import com.hubery.byd.auto.manager.SystemPackageCollector
 import com.hubery.byd.auto.util.FileLogger
 import com.hubery.byd.auto.util.VehicleSystemInfo
 import com.hubery.byd.auto.adb.LocalAdbClient
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -53,13 +55,13 @@ class CarToolsActivity : BaseActivity() {
     private lateinit var tvPermSecure: TextView
     private lateinit var tvPermOverlay: TextView
     private lateinit var tvPermAcc: TextView
-    private lateinit var tvPermBt: TextView
     private lateinit var tvPermInstall: TextView
     private lateinit var btnGrantAll: MaterialButton
     private lateinit var btnOpenDevSettings: MaterialButton
     private lateinit var btnOpenSetupGuide: MaterialButton
     private lateinit var btnRebootNormal: MaterialButton
-    private lateinit var btnRebootBootloader: MaterialButton
+    private lateinit var btnCollectBydApks: MaterialButton
+    private lateinit var tvCollectApksResult: TextView
     private lateinit var btnFilterAll: MaterialButton
     private lateinit var btnFilterDisabled: MaterialButton
     private lateinit var tvFreezeCount: TextView
@@ -71,6 +73,8 @@ class CarToolsActivity : BaseActivity() {
     private val displayedApps = mutableListOf<FreezeAppItem>()
     private var showDisabledOnly = false
     private var adbConnected = false
+    private var packageCollectRunning = false
+    private var hasResumedOnce = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -81,6 +85,15 @@ class CarToolsActivity : BaseActivity() {
         bindActions()
         configureRecyclerView()
         refreshAllState()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (hasResumedOnce) {
+            refreshAdbAndApps(loadApps = false)
+        } else {
+            hasResumedOnce = true
+        }
     }
 
     private fun bindViews() {
@@ -94,28 +107,32 @@ class CarToolsActivity : BaseActivity() {
         tvPermSecure = findViewById(R.id.tv_perm_secure)
         tvPermOverlay = findViewById(R.id.tv_perm_overlay)
         tvPermAcc = findViewById(R.id.tv_perm_acc)
-        tvPermBt = findViewById(R.id.tv_perm_bt)
         tvPermInstall = findViewById(R.id.tv_perm_install)
         btnGrantAll = findViewById(R.id.btn_grant_all)
         btnOpenDevSettings = findViewById(R.id.btn_open_dev_settings)
         btnOpenSetupGuide = findViewById(R.id.btn_open_setup_guide)
         btnRebootNormal = findViewById(R.id.btn_reboot_normal)
-        btnRebootBootloader = findViewById(R.id.btn_reboot_bootloader)
+        btnCollectBydApks = findViewById(R.id.btn_collect_byd_apks)
+        tvCollectApksResult = findViewById(R.id.tv_collect_apks_result)
         btnFilterAll = findViewById(R.id.btn_filter_all)
         btnFilterDisabled = findViewById(R.id.btn_filter_disabled)
         tvFreezeCount = findViewById(R.id.tv_freeze_count)
         tvFreezeHint = findViewById(R.id.tv_freeze_hint)
         rvFreezeApps = findViewById(R.id.rv_freeze_apps)
+        updateAdbToggleButton()
     }
 
     private fun bindActions() {
+        findViewById<MaterialButton>(R.id.btn_vehicle_debug).setOnClickListener {
+            startActivity(Intent(this, VehicleControlDebugActivity::class.java))
+        }
         btnGrantAll.setOnClickListener { triggerGrantAllPermissions() }
-        btnOpenDevSettings.setOnClickListener { openDeveloperSettings() }
+        btnOpenDevSettings.setOnClickListener { toggleAdbFromUi(forceEnable = null) }
         btnOpenSetupGuide.setOnClickListener {
             startActivity(Intent(this, SetupGuideActivity::class.java))
         }
-        btnRebootNormal.setOnClickListener { confirmPowerAction(toBootloader = false) }
-        btnRebootBootloader.setOnClickListener { confirmPowerAction(toBootloader = true) }
+        btnRebootNormal.setOnClickListener { confirmPowerAction() }
+        btnCollectBydApks.setOnClickListener { startPackageCollection() }
 
         btnFilterAll.setOnClickListener {
             showDisabledOnly = false
@@ -176,7 +193,6 @@ class CarToolsActivity : BaseActivity() {
         applyPermPill(tvPermSecure, "系统设置权限", status.writeSecureSettings)
         applyPermPill(tvPermOverlay, "悬浮窗", status.overlay)
         applyPermPill(tvPermAcc, "无障碍服务", status.accessibilityReady)
-        applyPermPill(tvPermBt, "定位与蓝牙", status.bluetoothLocation)
         applyPermPill(tvPermInstall, "未知来源安装", status.unknownInstall)
     }
 
@@ -186,7 +202,8 @@ class CarToolsActivity : BaseActivity() {
         view.setTextColor(Color.parseColor(if (ok) "#7CEAC7" else "#FFC66D"))
     }
 
-    private fun refreshAdbAndApps() {
+    private fun refreshAdbAndApps(loadApps: Boolean = true) {
+        updateAdbToggleButton()
         lifecycleScope.launch {
             val (connected, port) = withContext(Dispatchers.IO) {
                 val adb = LocalAdbClient.getInstance(applicationContext)
@@ -209,8 +226,11 @@ class CarToolsActivity : BaseActivity() {
                 tvAdbStatus.setTextColor(Color.parseColor("#FFC66D"))
                 tvFreezeHint.setText(R.string.car_tools_freeze_hint_no_adb)
             }
+            updateAdbToggleButton()
 
-            loadManageableApps()
+            if (loadApps || allManageableApps.isEmpty()) {
+                loadManageableApps()
+            }
         }
     }
 
@@ -276,10 +296,10 @@ class CarToolsActivity : BaseActivity() {
     }
 
     private fun updateFilterButtons() {
-        val activeBg = ColorStateList.valueOf(Color.parseColor("#1E9E7A"))
-        val inactiveBg = ColorStateList.valueOf(Color.parseColor("#101A28"))
+        val activeBg = ColorStateList.valueOf(Color.parseColor("#16805F"))
+        val inactiveBg = ColorStateList.valueOf(Color.parseColor("#121A26"))
         val activeText = Color.parseColor("#FFFFFF")
-        val inactiveText = Color.parseColor("#9BB0C6")
+        val inactiveText = Color.parseColor("#B6C3D3")
 
         btnFilterAll.backgroundTintList = if (!showDisabledOnly) activeBg else inactiveBg
         btnFilterAll.setTextColor(if (!showDisabledOnly) activeText else inactiveText)
@@ -318,28 +338,64 @@ class CarToolsActivity : BaseActivity() {
         )
     }
 
-    private fun openDeveloperSettings() {
-        if (!BydSettingsLauncher.openAdbSettings(this)) {
-            Toast.makeText(this, R.string.car_tools_dev_settings_unavailable, Toast.LENGTH_SHORT).show()
+    private fun updateAdbToggleButton() {
+        if (!::btnOpenDevSettings.isInitialized) return
+        val hasSecureSettings = AdbSwitchManager.hasWriteSecureSettings(this)
+        // 权限缺失时上方权限芯片已经标红，这里按钮只保留动作名称并置灰，避免重复显示状态文案。
+        btnOpenDevSettings.isEnabled = hasSecureSettings
+        btnOpenDevSettings.alpha = if (hasSecureSettings) 1f else 0.55f
+        btnOpenDevSettings.text = if (hasSecureSettings && AdbSwitchManager.isAdbEnabled(this)) {
+            "关闭 ADB 开关"
+        } else {
+            "打开 ADB 开关"
+        }
+    }
+
+    /**
+     * 应用内直接切换 ADB（写 Settings.Global.adb_enabled）。
+     * forceEnable 为 null 时按当前状态取反；无权限时直接提示失败，不再跳转系统设置页。
+     */
+    private fun toggleAdbFromUi(forceEnable: Boolean?) {
+        if (!AdbSwitchManager.hasWriteSecureSettings(this)) {
+            Toast.makeText(
+                this,
+                "应用缺少系统设置权限，无法切换 ADB；请先在初始化向导完成自动授权",
+                Toast.LENGTH_LONG
+            ).show()
+            return
+        }
+        val target = forceEnable ?: !AdbSwitchManager.isAdbEnabled(this)
+        FileLogger.i(TAG, "In-app ADB switch requested: target=$target")
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                AdbSwitchManager.setAdbEnabled(this@CarToolsActivity, target)
+            }
+            if (isFinishing || isDestroyed) return@launch
+            Toast.makeText(this@CarToolsActivity, result.message, Toast.LENGTH_SHORT).show()
+            updateAdbToggleButton()
+            refreshAdbAndApps(loadApps = false)
+            if (result.ok) {
+                // adbd 启停需要一点时间，本地 ADB 连接状态做几次延迟重试
+                repeat(3) {
+                    delay(if (result.adbEnabled) 1400 else 900)
+                    if (!isFinishing && !isDestroyed && adbConnected != result.adbEnabled) {
+                        refreshAdbAndApps(loadApps = false)
+                    }
+                }
+            }
         }
     }
 
     private fun showAdbGuidanceDialog() {
         MaterialAlertDialogBuilder(this, R.style.ThemeOverlay_Hubery_BindingDialog)
             .setTitle("本地 ADB 未连接")
-            .setMessage("自动授权需要车机本地 ADB。请先打开 ADB 开关，或使用初始化向导手动完成无障碍、悬浮窗等核心授权。")
+            .setMessage("自动授权需要车机本地 ADB。可点击下方按钮由本应用一键开启 ADB 开关，或使用初始化向导手动完成无障碍、悬浮窗等核心授权。")
             .setNegativeButton(android.R.string.cancel, null)
             .setNeutralButton("手动引导") { _, _ ->
                 startActivity(Intent(this, SetupGuideActivity::class.java))
             }
-            .setPositiveButton("打开 ADB 开关") { _, _ ->
-                if (!BydSettingsLauncher.openAdbSettings(this)) {
-                    Toast.makeText(
-                        this,
-                        R.string.car_tools_dev_settings_unavailable,
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
+            .setPositiveButton("一键开启 ADB 开关") { _, _ ->
+                toggleAdbFromUi(forceEnable = true)
             }
             .show()
     }
@@ -394,25 +450,14 @@ class CarToolsActivity : BaseActivity() {
         }
     }
 
-    private fun confirmPowerAction(toBootloader: Boolean) {
-        val titleRes = if (toBootloader) {
-            R.string.car_tools_bootloader_confirm_title
-        } else {
-            R.string.car_tools_reboot_confirm_title
-        }
-        val msgRes = if (toBootloader) {
-            R.string.car_tools_bootloader_confirm_msg
-        } else {
-            R.string.car_tools_reboot_confirm_msg
-        }
-
+    private fun confirmPowerAction() {
         MaterialAlertDialogBuilder(this, R.style.ThemeOverlay_Hubery_BindingDialog)
-            .setTitle(titleRes)
-            .setMessage(msgRes)
+            .setTitle(R.string.car_tools_reboot_confirm_title)
+            .setMessage(R.string.car_tools_reboot_confirm_msg)
             .setNegativeButton(android.R.string.cancel, null)
             .setPositiveButton(android.R.string.ok) { _, _ ->
                 lifecycleScope.launch {
-                    val result = AppFreezeManager.rebootDevice(this@CarToolsActivity, toBootloader)
+                    val result = AppFreezeManager.rebootDevice(this@CarToolsActivity, false)
                     val msg = when (result) {
                         is AppFreezeActionResult.Success -> result.message
                         is AppFreezeActionResult.Failed -> result.message
@@ -421,6 +466,38 @@ class CarToolsActivity : BaseActivity() {
                 }
             }
             .show()
+    }
+
+    private fun startPackageCollection() {
+        if (packageCollectRunning) return
+        packageCollectRunning = true
+        updateCollectButtons()
+        tvCollectApksResult.setText(R.string.car_tools_collect_apks_running)
+        FileLogger.i(TAG, "System package collection started")
+        lifecycleScope.launch {
+            val result = withContext(Dispatchers.IO) {
+                SystemPackageCollector.collect(applicationContext) { progress ->
+                    runOnUiThread {
+                        if (!isFinishing && !isDestroyed) {
+                            tvCollectApksResult.text = progress
+                        }
+                    }
+                }
+            }
+            packageCollectRunning = false
+            if (isFinishing || isDestroyed) return@launch
+            updateCollectButtons()
+            tvCollectApksResult.text = result.message
+            FileLogger.i(
+                TAG,
+                "System package collection finished ok=${result.ok}" +
+                    " count=${result.collectedCount} failed=${result.failedCount} dir=${result.outputDir}"
+            )
+        }
+    }
+
+    private fun updateCollectButtons() {
+        btnCollectBydApks.isEnabled = !packageCollectRunning
     }
 
     companion object {
@@ -460,11 +537,11 @@ private class FreezeAppAdapter(
             holder.state.setBackgroundResource(R.drawable.bg_cockpit_pill_amber)
             holder.state.setTextColor(Color.parseColor("#FFC66D"))
             holder.button.setText(R.string.car_tools_action_restore)
-            holder.button.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#1E9E7A"))
+            holder.button.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#16805F"))
             holder.button.strokeWidth = 0
             holder.button.setTextColor(Color.parseColor("#FFFFFF"))
         } else {
-            holder.card.strokeColor = Color.parseColor("#223347")
+            holder.card.strokeColor = Color.parseColor("#1E2C3D")
             holder.state.setText(R.string.car_tools_state_enabled)
             holder.state.setBackgroundResource(R.drawable.bg_cockpit_pill_mint)
             holder.state.setTextColor(Color.parseColor("#7CEAC7"))

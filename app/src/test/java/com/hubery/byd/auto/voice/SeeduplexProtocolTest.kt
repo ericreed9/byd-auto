@@ -11,8 +11,7 @@ class SeeduplexProtocolTest {
     @Test
     fun `system instructions enforce clarification for ambiguous left or right window`() {
         val prompt = SeeduplexProtocol.buildSystemInstructions(
-            enableVehicleTools = true,
-            allowDoorLockTool = false
+            enableVehicleTools = true
         )
 
         assertTrue(prompt.contains("打开左边车窗"))
@@ -21,13 +20,14 @@ class SeeduplexProtocolTest {
         assertTrue(prompt.contains("追问"))
         assertTrue(prompt.contains("control_window"))
         assertTrue(prompt.contains("control_system_ui"))
-        assertTrue(prompt.contains("control_vehicle_feature"))
+        assertFalse(prompt.contains("control_vehicle_feature"))
+        assertFalse(prompt.contains("能量回馈"))
         assertTrue(prompt.contains("分屏"))
         assertTrue(prompt.contains("回到桌面"))
-        assertTrue(prompt.contains("模拟音"))
-        assertTrue(prompt.contains("按摩"))
+        assertTrue(prompt.contains("模拟音") == false)
+        assertFalse(prompt.contains("按摩"))
         assertTrue(prompt.contains("胎压"))
-        assertTrue(prompt.contains("PM2.5"))
+        assertFalse(prompt.contains("PM2.5"))
         assertTrue(prompt.contains("navigate_to"))
         assertTrue(prompt.contains("open_app"))
         assertTrue(prompt.contains("play_music"))
@@ -35,7 +35,31 @@ class SeeduplexProtocolTest {
         assertTrue(prompt.contains("保持语音助手在线"))
         assertFalse(prompt.contains("点歌后对话会自动结束"))
         assertFalse(prompt.contains("发起播放或切歌后对话会自动结束"))
-        assertTrue(prompt.contains("未开放车门锁"))
+        assertFalse(prompt.contains("control_door_lock"))
+        assertTrue(prompt.contains("二次确认"))
+        assertTrue(prompt.contains("confirmed=true"))
+        assertTrue(prompt.contains("needs_confirmation"))
+        assertTrue(prompt.contains("车外温度"))
+    }
+
+    @Test
+    fun `buildAcStateContext and session payload include initial AC state`() {
+        val context = SeeduplexProtocol.buildAcStateContext(24, 26, 3)
+        assertTrue(context.contains("主驾温度 24"))
+        assertTrue(context.contains("副驾温度 26"))
+        assertTrue(context.contains("风量 3 档"))
+        assertEquals("", SeeduplexProtocol.buildAcStateContext(-1, -1, -1))
+
+        val raw = SeeduplexProtocol.buildSessionCreatePayload(
+            sessionId = "sess-ac",
+            config = VoiceAssistantConfig(apiKey = "test-key"),
+            eventId = "evt-ac",
+            initialVehicleContext = context
+        )
+        val instructions = JSONObject(raw).getJSONObject("session").getString("instructions")
+        assertTrue(instructions.contains("主驾温度 24"))
+        assertTrue(instructions.contains("风量 3 档"))
+        assertTrue(instructions.contains("query_vehicle_status"))
     }
 
     @Test
@@ -44,10 +68,9 @@ class SeeduplexProtocolTest {
             apiKey = "test-key",
             voiceId = "zh_female_vv_jupiter_bigtts",
             modelVersion = "1.2.6.1",
-            enableVehicleTools = true,
-            allowDoorLockTool = false
+            enableVehicleTools = true
         )
-        val tools = VoiceVehicleToolRegistry.buildToolsJsonArray(allowDoorLock = false)
+        val tools = VoiceVehicleToolRegistry.buildToolsJsonArray()
         val raw = SeeduplexProtocol.buildSessionCreatePayload(
             sessionId = "sess-123",
             config = config,
@@ -72,12 +95,12 @@ class SeeduplexProtocolTest {
         val names = (0 until parsedTools.length()).map { parsedTools.getJSONObject(it).getString("name") }
         assertTrue(names.contains(VoiceVehicleToolRegistry.TOOL_CONTROL_WINDOW))
         assertTrue(names.contains(VoiceVehicleToolRegistry.TOOL_CONTROL_SYSTEM_UI))
-        assertTrue(names.contains(VoiceVehicleToolRegistry.TOOL_CONTROL_VEHICLE_FEATURE))
         assertTrue(names.contains(VoiceVehicleToolRegistry.TOOL_NAVIGATE_TO))
         assertTrue(names.contains(VoiceVehicleToolRegistry.TOOL_OPEN_APP))
         assertTrue(names.contains(VoiceVehicleToolRegistry.TOOL_PLAY_MUSIC))
         assertTrue(names.contains(VoiceVehicleToolRegistry.TOOL_CONTROL_MEDIA))
-        assertFalse(names.contains(VoiceVehicleToolRegistry.TOOL_CONTROL_DOOR_LOCK))
+        assertFalse(names.contains("control_door_lock"))
+        assertTrue(names.contains(VoiceVehicleToolRegistry.TOOL_QUERY_STATUS))
     }
 
     @Test
@@ -148,6 +171,9 @@ class SeeduplexProtocolTest {
         val defaults = VoiceAssistantConfig()
         assertFalse(defaults.useQuicTransport)
         assertTrue(defaults.showFloatingBall)
+        assertTrue(defaults.nativeVoiceKeyDoubao)
+        assertTrue(defaults.enableGreeting)
+        assertEquals("Hello", defaults.greetingText)
         assertEquals(
             "wss://openspeech.bytedance.com",
             VoiceAssistantConfigStore.resolveDialogAddress(defaults)
@@ -167,6 +193,45 @@ class SeeduplexProtocolTest {
             "wss://custom-frontier.example.com:8443",
             VoiceAssistantConfigStore.resolveDialogAddress(quicCustom)
         )
+    }
+
+    @Test
+    fun `parseDownlinkEvent parses text item ids and response done full text`() {
+        val delta = SeeduplexProtocol.parseDownlinkEvent(
+            """{"type":"response.output_text.delta","response_id":"r1","item_id":"i1","delta":"第一段"}"""
+        )
+        assertEquals(SeeduplexDownlinkEvent.AssistantTextDelta("第一段", "r1", "i1"), delta)
+
+        val done = SeeduplexProtocol.parseDownlinkEvent(
+            """{"type":"response.output_text.done","response_id":"r1","item_id":"i1","text":"第一段完整"}"""
+        )
+        assertEquals(SeeduplexDownlinkEvent.AssistantTextDone("第一段完整", "r1", "i1"), done)
+
+        val doneWithAliasField = SeeduplexProtocol.parseDownlinkEvent(
+            """{"type":"response.output_text.done","response_id":"r2","output_text":"完整回答"}"""
+        )
+        assertEquals(SeeduplexDownlinkEvent.AssistantTextDone("完整回答", "r2", ""), doneWithAliasField)
+
+        val responseDone = SeeduplexProtocol.parseDownlinkEvent(
+            """
+            {
+              "type": "response.done",
+              "response": {
+                "id": "r9",
+                "output": [
+                  {"type": "message", "content": [
+                    {"type": "output_text", "text": "北京今天"},
+                    {"type": "output_text", "text": "晴。"}
+                  ]}
+                ]
+              }
+            }
+            """.trimIndent()
+        )
+        assertEquals(SeeduplexDownlinkEvent.ResponseDone("response.done", "r9", "北京今天晴。"), responseDone)
+
+        val emptyDone = SeeduplexProtocol.parseDownlinkEvent("""{"type":"response.done"}""")
+        assertEquals(SeeduplexDownlinkEvent.ResponseDone("response.done", "", ""), emptyDone)
     }
 
     @Test

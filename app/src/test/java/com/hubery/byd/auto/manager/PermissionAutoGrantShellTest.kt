@@ -24,16 +24,16 @@ class PermissionAutoGrantShellTest {
     }
 
     @Test
-    fun `android 12 plus grants include bluetooth runtime permissions and omit legacy storage`() {
+    fun `android 12 plus grants omit bluetooth runtime permissions and legacy storage`() {
         val commands = PermissionAutoGrantShell.buildRuntimePermissionGrants(pkg, sdkInt = 34)
 
         assertTrue(commands.contains("pm grant $pkg android.permission.WRITE_SECURE_SETTINGS"))
         assertTrue(commands.contains("pm grant $pkg android.permission.ACCESS_FINE_LOCATION"))
         assertTrue(commands.contains("pm grant $pkg android.permission.READ_LOGS"))
         assertTrue(commands.contains("pm grant $pkg android.permission.RECORD_AUDIO"))
-        assertTrue(commands.contains("pm grant $pkg android.permission.BLUETOOTH_SCAN"))
-        assertTrue(commands.contains("pm grant $pkg android.permission.BLUETOOTH_CONNECT"))
-        assertTrue(commands.contains("pm grant $pkg android.permission.BLUETOOTH_ADVERTISE"))
+        assertFalse(commands.any { it.contains("BLUETOOTH_SCAN") })
+        assertFalse(commands.any { it.contains("BLUETOOTH_CONNECT") })
+        assertFalse(commands.any { it.contains("BLUETOOTH_ADVERTISE") })
         assertFalse(commands.any { it.contains("WRITE_EXTERNAL_STORAGE") })
     }
 

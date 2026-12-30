@@ -10,6 +10,10 @@ class DiagnosticApplication : Application() {
         super.onCreate()
         FileLogger.init(this)
         AppDiagnostics.initialize(this)
+        // 仅在真实 BYD 车机环境预热 shell 桥接，避免在模拟器上触发本地 ADB 授权弹窗
+        if (com.hubery.byd.auto.sdk.BYDReflectUtil.hasBydSdk()) {
+            com.hubery.byd.auto.bridge.BridgeClient.warmUp(this)
+        }
         com.hubery.byd.auto.voice.DoubaoVoiceEngineManager.prepareEnvironment(this)
     }
 

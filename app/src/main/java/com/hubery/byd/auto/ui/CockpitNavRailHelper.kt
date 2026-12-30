@@ -3,7 +3,6 @@ package com.hubery.byd.auto.ui
 import android.content.Intent
 import android.content.res.ColorStateList
 import android.graphics.Color
-import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -11,12 +10,10 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.ImageViewCompat
 import com.hubery.byd.auto.BuildConfig
 import com.hubery.byd.auto.R
-import com.hubery.byd.auto.manager.BluetoothKeyManager
 
 enum class CockpitTab {
     HOME,
     KEYS,
-    NAVBAR,
     VOICE,
     TOOLS,
     SYSTEM
@@ -28,7 +25,7 @@ enum class CockpitTab {
 object CockpitNavRailHelper {
 
     private val ACTIVE_COLOR = Color.parseColor("#FFFFFF")
-    private val INACTIVE_COLOR = Color.parseColor("#9BB0C6")
+    private val INACTIVE_COLOR = Color.parseColor("#B6C3D3")
 
     fun bind(activity: AppCompatActivity, activeTab: CockpitTab) {
         activity.findViewById<TextView>(R.id.tv_rail_version)?.text =
@@ -37,7 +34,6 @@ object CockpitNavRailHelper {
         val items = listOf(
             Triple(CockpitTab.HOME, R.id.nav_rail_home, Pair(R.id.iv_rail_home, R.id.tv_rail_home)),
             Triple(CockpitTab.KEYS, R.id.nav_rail_keys, Pair(R.id.iv_rail_keys, R.id.tv_rail_keys)),
-            Triple(CockpitTab.NAVBAR, R.id.nav_rail_navbar, Pair(R.id.iv_rail_navbar, R.id.tv_rail_navbar)),
             Triple(CockpitTab.VOICE, R.id.nav_rail_voice, Pair(R.id.iv_rail_voice, R.id.tv_rail_voice)),
             Triple(CockpitTab.TOOLS, R.id.nav_rail_tools, Pair(R.id.iv_rail_tools, R.id.tv_rail_tools)),
             Triple(CockpitTab.SYSTEM, R.id.nav_rail_system, Pair(R.id.iv_rail_system, R.id.tv_rail_system))
@@ -66,19 +62,6 @@ object CockpitNavRailHelper {
                 navigateToTab(activity, tab)
             }
         }
-
-        refreshKeysBadge(activity)
-    }
-
-    fun refreshKeysBadge(activity: AppCompatActivity) {
-        val badge = activity.findViewById<TextView>(R.id.tv_rail_keys_badge) ?: return
-        val count = BluetoothKeyManager.getMappingCount()
-        if (count > 0) {
-            badge.visibility = View.VISIBLE
-            badge.text = count.toString()
-        } else {
-            badge.visibility = View.GONE
-        }
     }
 
     fun switchNavBarTab(
@@ -98,8 +81,7 @@ object CockpitNavRailHelper {
     private fun navigateToTab(activity: AppCompatActivity, targetTab: CockpitTab) {
         val targetClass: Class<out AppCompatActivity> = when (targetTab) {
             CockpitTab.HOME -> MainActivity::class.java
-            CockpitTab.KEYS -> BleConfigActivity::class.java
-            CockpitTab.NAVBAR -> NavBarLayoutActivity::class.java
+            CockpitTab.KEYS -> KeyConfigActivity::class.java
             CockpitTab.VOICE -> VoiceAssistantConfigActivity::class.java
             CockpitTab.TOOLS -> CarToolsActivity::class.java
             CockpitTab.SYSTEM -> UpdateActivity::class.java

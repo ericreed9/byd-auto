@@ -16,6 +16,9 @@ import androidx.core.content.ContextCompat
 import com.bytedance.speech.speechengine.SpeechEngine
 import com.bytedance.speech.speechengine.SpeechEngineDefines
 import com.bytedance.speech.speechengine.SpeechEngineGenerator
+import com.hubery.byd.auto.manager.VehicleStateManager
+import com.hubery.byd.auto.sdk.BYDAutoAcDevice
+import com.hubery.byd.auto.service.BYDCoreService
 import com.hubery.byd.auto.util.FileLogger
 import org.json.JSONObject
 import java.io.File
@@ -59,6 +62,9 @@ object DoubaoVoiceEngineManager {
     private const val END_SESSION_FALLBACK_MS = 6_000L
     private const val POST_CLOSE_ACTION_DELAY_MS = 120L
     private const val POST_REPLY_AUDIO_DELAY_MS = 250L
+    private const val VOICE_SILENCE_TIMEOUT_MS = 30_000L
+    private const val TTS_AUDIBLE_AMPLITUDE_THRESHOLD = 0.03f
+    private const val VOICE_WATCHDOG_INTERVAL_MS = 1_000L
 
     fun interface StateListener {
         fun onSnapshotChanged(snapshot: VoiceUiSnapshot)
@@ -79,6 +85,8 @@ object DoubaoVoiceEngineManager {
     private val amplitudeListeners = CopyOnWriteArraySet<AmplitudeListener>()
     private val sessionToken = AtomicInteger(0)
     private val lastAmplitudeDispatchAt = AtomicLong(0L)
+    // Last time human voice activity was observed (ASR events / TTS playback / SDK VAD).
+    private val lastVoiceActivityAt = AtomicLong(0L)
     private const val AMPLITUDE_DISPATCH_INTERVAL_MS = 33L
 
     @Volatile
@@ -113,9 +121,18 @@ object DoubaoVoiceEngineManager {
     private var pendingPostReplyRunnable: Runnable? = null
 
     private var userDraftBuffer = StringBuilder()
-    private var assistantDraftBuffer = StringBuilder()
+    private val assistantTranscript = AssistantTranscriptAccumulator()
+    private var activeUserItemId = ""
     private var lastConfirmedUserText = ""
     private var lastConfirmedAssistantText = ""
+
+    // Web-search session bookkeeping. Stage 0: configured search type; 1: server default type;
+    // 2: web search disabled (final safe fallback).
+    private var activeSessionWebSearch: Boolean = false
+    private var webSearchStage: Int = 0
+    private var sessionCreatedToken: Int = 0
+    private val loggedUnknownEventTypes = HashSet<String>()
+    private val downlinkEventCounts = LinkedHashMap<String, Int>()
 
     private var audioManager: AudioManager? = null
     private var audioFocusRequest: AudioFocusRequest? = null
@@ -126,6 +143,26 @@ object DoubaoVoiceEngineManager {
             FileLogger.i(TAG, "Idle timeout reached, stopping voice session")
             stopSession("长时间无对话，已自动挂断")
         }
+    }
+
+    private val voiceWatchdogRunnable = object : Runnable {
+        override fun run() {
+            mainHandler.removeCallbacks(this)
+            val token = currentToken
+            if (isTokenActive(token) && isSessionActive()) {
+                val silentForMs = SystemClock.elapsedRealtime() - lastVoiceActivityAt.get()
+                if (silentForMs >= VOICE_SILENCE_TIMEOUT_MS) {
+                    FileLogger.i(TAG, "No voice activity for ${silentForMs}ms, auto-stopping voice session")
+                    stopSession("30 秒无人声，已自动退出")
+                    return
+                }
+                mainHandler.postDelayed(this, VOICE_WATCHDOG_INTERVAL_MS)
+            }
+        }
+    }
+
+    private fun markVoiceActivity() {
+        lastVoiceActivityAt.set(SystemClock.elapsedRealtime())
     }
 
     private val fallbackCloseRunnable = Runnable {
@@ -241,6 +278,8 @@ object DoubaoVoiceEngineManager {
 
         val token = sessionToken.incrementAndGet()
         workerHandler.post {
+            // A new user-initiated session starts from the configured web-search preferences.
+            webSearchStage = 0
             startSessionOnWorker(ctx, config, apiKey, token)
         }
     }
@@ -305,13 +344,19 @@ object DoubaoVoiceEngineManager {
 
         activeConfig = config
         currentToken = token
+        markVoiceActivity()
         pendingCloseAfterReply = false
         pendingPostCloseActions.clear()
         clearPendingPostReplyState()
         userDraftBuffer.setLength(0)
-        assistantDraftBuffer.setLength(0)
+        assistantTranscript.beginNewTurn()
+        activeUserItemId = ""
         lastConfirmedUserText = ""
         lastConfirmedAssistantText = ""
+        sessionCreatedToken = 0
+        loggedUnknownEventTypes.clear()
+        downlinkEventCounts.clear()
+        activeSessionWebSearch = config.enableWebSearch
 
         if (config.useQuicTransport && !environmentPrepared) {
             (ctx as? Application)?.let { prepareEnvironment(it) }
@@ -393,6 +438,15 @@ object DoubaoVoiceEngineManager {
             SpeechEngineDefines.PARAMS_KEY_RECORDER_TYPE_STRING,
             SpeechEngineDefines.RECORDER_TYPE_RECORDER
         )
+        // 车机扬声器播放的第三方音乐（汽水音乐等）不是本引擎播放器输出，
+        // SDK 的软件 AEC 只以自身播放器音频作参考，无法消除这类回声。
+        // 使用 VOICE_COMMUNICATION 录音预设，让系统/硬件级 AEC 以扬声器总输出为参考，
+        // 从麦克风采集里抵消所有外放声音（含第三方音乐），软件 AEC 继续消除 TTS 回声。
+        engine.setOptionInt(
+            SpeechEngineDefines.PARAMS_KEY_RECORDER_PRESET_INT,
+            SpeechEngineDefines.RECORDER_PRESET_VOICE_COMMUNICATION
+        )
+        FileLogger.i(TAG, "Recorder preset=VOICE_COMMUNICATION (system AEC enabled)")
         engine.setOptionBoolean(
             SpeechEngineDefines.PARAMS_KEY_DIALOG_ENABLE_PLAYER_BOOL,
             true
@@ -426,14 +480,15 @@ object DoubaoVoiceEngineManager {
         engine.setListener(createListener(token))
 
         val tools = if (config.enableVehicleTools) {
-            VoiceVehicleToolRegistry.buildToolsJsonArray(allowDoorLock = config.allowDoorLockTool)
+            VoiceVehicleToolRegistry.buildToolsJsonArray()
         } else {
             null
         }
         val sessionCreateJson = SeeduplexProtocol.buildSessionCreatePayload(
             sessionId = sessionId,
             config = config,
-            tools = tools
+            tools = tools,
+            initialVehicleContext = readInitialVehicleContext(ctx)
         )
 
         val startRet = engine.sendDirective(
@@ -454,13 +509,38 @@ object DoubaoVoiceEngineManager {
                 " transport=${if (config.useQuicTransport) "QUIC" else "WS"}" +
                 " address=$targetAddress uri=${config.dialogUri}" +
                 " key=${VoiceAssistantConfigStore.maskedApiKey(apiKey)}" +
-                " tools=${config.enableVehicleTools}"
+                " tools=${config.enableVehicleTools}" +
+                " webSearch=${config.enableWebSearch}" +
+                " webSearchType=${config.webSearchType}" +
+                " webSearchKey=${VoiceAssistantConfigStore.maskedApiKey(config.effectiveWebSearchApiKey())}"
         )
+    }
+
+    private fun readInitialVehicleContext(ctx: Context): String {
+        val state = VehicleStateManager.getInstance()
+        var driverTemp = state.acDriverTemp
+        var passengerTemp = state.acPassengerTemp
+        var windLevel = state.acWindLevel
+        runCatching {
+            val ac = BYDCoreService.acDevice ?: state.acDevice ?: BYDAutoAcDevice(ctx)
+            if (ac.isAvailable) {
+                val d = ac.getTemprature(BYDAutoAcDevice.AREA_DRIVER)
+                if (d in BYDAutoAcDevice.TEMP_MIN_C..BYDAutoAcDevice.TEMP_MAX_C) driverTemp = d
+                val p = ac.getTemprature(BYDAutoAcDevice.AREA_PASSENGER)
+                if (p in BYDAutoAcDevice.TEMP_MIN_C..BYDAutoAcDevice.TEMP_MAX_C) passengerTemp = p
+                val w = ac.getAcWindLevel()
+                if (w in 0..7) windLevel = w
+            }
+        }.onFailure {
+            FileLogger.w(TAG, "Read initial AC state failed: ${it.message}")
+        }
+        return SeeduplexProtocol.buildAcStateContext(driverTemp, passengerTemp, windLevel)
     }
 
     private fun stopSessionOnWorker(reason: String, closingToken: Int) {
         if (closingToken != sessionToken.get()) return
         mainHandler.removeCallbacks(idleTimeoutRunnable)
+        mainHandler.removeCallbacks(voiceWatchdogRunnable)
         mainHandler.removeCallbacks(fallbackCloseRunnable)
         val wasPendingClose = pendingCloseAfterReply
         pendingCloseAfterReply = false
@@ -492,6 +572,7 @@ object DoubaoVoiceEngineManager {
             }, POST_CLOSE_ACTION_DELAY_MS)
         }
 
+        FileLogger.i(TAG, "Voice session downlink events=$downlinkEventCounts")
         publishSnapshot(
             VoiceUiSnapshot(
                 state = VoiceSessionState.IDLE,
@@ -530,6 +611,7 @@ object DoubaoVoiceEngineManager {
     private fun handleEngineErrorOnWorker(token: Int, detail: String) {
         if (token != sessionToken.get()) return
         mainHandler.removeCallbacks(idleTimeoutRunnable)
+        mainHandler.removeCallbacks(voiceWatchdogRunnable)
         mainHandler.removeCallbacks(fallbackCloseRunnable)
         pendingCloseAfterReply = false
         pendingPostCloseActions.clear()
@@ -556,6 +638,14 @@ object DoubaoVoiceEngineManager {
                         handleAudioAmplitudeFast(type, data, len)
                     }
                     return
+                }
+                if (token == sessionToken.get() &&
+                    (type == SpeechEngineDefines.MESSAGE_TYPE_VAD_BEGIN ||
+                        type == SpeechEngineDefines.MESSAGE_TYPE_SIL2SPEECH ||
+                        type == SpeechEngineDefines.MESSAGE_TYPE_SPEECH ||
+                        type == SpeechEngineDefines.MESSAGE_TYPE_SPEECH_SILENCE)
+                ) {
+                    markVoiceActivity()
                 }
                 val payload = if (data != null && len > 0) {
                     String(data, 0, len.coerceAtMost(data.size), StandardCharsets.UTF_8)
@@ -591,7 +681,10 @@ object DoubaoVoiceEngineManager {
                 }
             }
             SpeechEngineDefines.MESSAGE_TYPE_ENGINE_ERROR -> {
-                FileLogger.e(TAG, "Callback ENGINE_ERROR payload=$payload")
+                FileLogger.e(TAG, "Callback ENGINE_ERROR payload=${payload.take(200)}")
+                if (maybeRetryWithoutWebSearch(token, "", payload)) {
+                    return
+                }
                 handleEngineErrorOnWorker(token, formatFriendlyError("", payload))
             }
             SpeechEngineDefines.MESSAGE_TYPE_DIALOG_DOWNLINK_EVENT -> {
@@ -603,11 +696,18 @@ object DoubaoVoiceEngineManager {
 
     private fun handleDownlinkEventOnWorker(token: Int, payload: String) {
         if (token != sessionToken.get()) return
-        when (val event = SeeduplexProtocol.parseDownlinkEvent(payload)) {
+        val parsed = SeeduplexProtocol.parseDownlinkEvent(payload)
+        val eventName = parsed.javaClass.simpleName ?: "Unknown"
+        downlinkEventCounts[eventName] = (downlinkEventCounts[eventName] ?: 0) + 1
+        when (val event = parsed) {
             is SeeduplexDownlinkEvent.SessionCreated -> {
+                sessionCreatedToken = token
                 if (event.sessionId.isNotEmpty()) lastSessionId = event.sessionId
                 if (event.logId.isNotEmpty()) lastLogId = event.logId
-                FileLogger.i(TAG, "session.created id=$lastSessionId logId=$lastLogId")
+                FileLogger.i(
+                    TAG,
+                    "session.created id=$lastSessionId logId=$lastLogId webSearch=$activeSessionWebSearch"
+                )
                 updateSnapshot {
                     it.copy(
                         state = VoiceSessionState.LISTENING,
@@ -634,52 +734,129 @@ object DoubaoVoiceEngineManager {
             }
             is SeeduplexDownlinkEvent.AsrStarted -> {
                 userDraftBuffer.setLength(0)
+                activeUserItemId = ""
+                // A new user utterance starts a new answer turn: clear the previous answer.
+                assistantTranscript.beginNewTurn()
+                updateSnapshot { it.copy(userText = "", assistantText = "") }
+                markVoiceActivity()
                 resetIdleTimer()
             }
             is SeeduplexDownlinkEvent.AsrDelta -> {
-                // Seeduplex ASR delta contains the current utterance text snapshot.
-                userDraftBuffer.setLength(0)
-                userDraftBuffer.append(event.text)
-                updateSnapshot { it.copy(userText = event.text) }
+                // Downlink ASR deltas may be incremental chunks or the current utterance snapshot.
+                // Merge smartly so neither form drops the leading words.
+                val incoming = event.text
+                var newTurn = false
+                if (event.itemId.isNotEmpty() && event.itemId != activeUserItemId) {
+                    if (activeUserItemId.isNotEmpty() || currentSnapshot.assistantText.isNotEmpty()) {
+                        assistantTranscript.beginNewTurn()
+                        newTurn = true
+                    }
+                    activeUserItemId = event.itemId
+                }
+                if (incoming.isNotEmpty()) {
+                    val existing = userDraftBuffer.toString()
+                    val merged = when {
+                        existing.isEmpty() -> incoming
+                        incoming.startsWith(existing) -> incoming
+                        existing.startsWith(incoming) -> existing
+                        else -> existing + incoming
+                    }
+                    if (existing.isEmpty()) {
+                        FileLogger.i(TAG, "ASR delta started chars=${incoming.length}")
+                    }
+                    userDraftBuffer.setLength(0)
+                    userDraftBuffer.append(merged)
+                    updateSnapshot {
+                        it.copy(
+                            userText = merged,
+                            assistantText = if (newTurn) "" else it.assistantText
+                        )
+                    }
+                }
+                markVoiceActivity()
                 resetIdleTimer()
             }
             is SeeduplexDownlinkEvent.AsrCompleted -> {
+                var newTurn = false
+                if (event.itemId.isNotEmpty() && event.itemId != activeUserItemId) {
+                    if (activeUserItemId.isNotEmpty() || currentSnapshot.assistantText.isNotEmpty()) {
+                        assistantTranscript.beginNewTurn()
+                        newTurn = true
+                    }
+                    activeUserItemId = event.itemId
+                }
                 val text = event.transcript.ifEmpty { userDraftBuffer.toString() }
                 userDraftBuffer.setLength(0)
                 lastConfirmedUserText = text
                 if (text.isNotEmpty()) {
-                    updateSnapshot { it.copy(userText = text) }
+                    updateSnapshot {
+                        it.copy(
+                            userText = text,
+                            assistantText = if (newTurn) "" else it.assistantText
+                        )
+                    }
                 }
+                FileLogger.i(TAG, "ASR completed chars=${text.length}")
+                markVoiceActivity()
                 resetIdleTimer()
             }
             is SeeduplexDownlinkEvent.AsrFailed -> {
                 FileLogger.w(TAG, "ASR failed: ${event.message}")
             }
             is SeeduplexDownlinkEvent.AssistantTextDelta -> {
-                assistantDraftBuffer.append(event.delta)
+                val outcome = assistantTranscript.onDelta(
+                    responseId = event.responseId,
+                    itemId = event.itemId,
+                    delta = event.delta
+                )
+                if (outcome.itemStarted) {
+                    FileLogger.i(
+                        TAG,
+                        "Assistant text started responseId=${event.responseId} itemId=${event.itemId}"
+                    )
+                } else if (outcome.segmentSwitched) {
+                    FileLogger.i(
+                        TAG,
+                        "Assistant text new segment responseId=${event.responseId} itemId=${event.itemId} prevChars=${outcome.displayText.length - outcome.itemText.length}"
+                    )
+                }
                 updateSnapshot {
                     it.copy(
                         state = VoiceSessionState.SPEAKING,
-                        assistantText = assistantDraftBuffer.toString()
+                        assistantText = outcome.displayText
                     )
                 }
                 resetIdleTimer()
             }
             is SeeduplexDownlinkEvent.AssistantTextDone -> {
-                val finalText = event.text.ifEmpty { assistantDraftBuffer.toString() }
-                assistantDraftBuffer.setLength(0)
-                lastConfirmedAssistantText = finalText
-                if (finalText.isNotEmpty()) {
-                    updateSnapshot { it.copy(assistantText = finalText) }
+                val outcome = assistantTranscript.onDone(
+                    responseId = event.responseId,
+                    itemId = event.itemId,
+                    doneText = event.text
+                )
+                val displayText = outcome.displayText
+                if (displayText.isNotEmpty()) {
+                    lastConfirmedAssistantText = displayText
+                    updateSnapshot { it.copy(assistantText = displayText) }
                 }
+                FileLogger.i(
+                    TAG,
+                    "Assistant text done responseId=${event.responseId} itemId=${event.itemId}" +
+                        " eventChars=${outcome.eventChars} draftChars=${outcome.draftChars}" +
+                        " usedDraftFallback=${outcome.usedDraftFallback}" +
+                        " itemChars=${outcome.itemText.length} totalChars=${displayText.length}"
+                )
                 resetIdleTimer()
             }
             is SeeduplexDownlinkEvent.AssistantAudioStarted -> {
-                assistantDraftBuffer.setLength(0)
+                // Keep any text deltas already received: depending on event ordering
+                // response.output_audio.started can arrive after the first text deltas.
                 updateSnapshot { it.copy(state = VoiceSessionState.SPEAKING) }
+                markVoiceActivity()
                 resetIdleTimer()
             }
             is SeeduplexDownlinkEvent.AssistantAudioDone -> {
+                markVoiceActivity()
                 if (pendingCloseAfterReply) {
                     mainHandler.removeCallbacks(fallbackCloseRunnable)
                     mainHandler.postDelayed({
@@ -713,27 +890,58 @@ object DoubaoVoiceEngineManager {
                 handleFunctionCalls(token, event.items)
             }
             is SeeduplexDownlinkEvent.ResponseCanceled -> {
-                assistantDraftBuffer.setLength(0)
-                updateSnapshot { it.copy(state = VoiceSessionState.LISTENING) }
+                val keptText = assistantTranscript.onCancel()
+                updateSnapshot {
+                    it.copy(
+                        state = VoiceSessionState.LISTENING,
+                        assistantText = keptText.ifEmpty { it.assistantText }
+                    )
+                }
                 resetIdleTimer()
                 if (!pendingCloseAfterReply && (pendingReleaseAudioFocusAfterReply || pendingPostReplyActions.isNotEmpty())) {
                     flushPendingPostReplyOnWorker(token)
                 }
             }
             is SeeduplexDownlinkEvent.ErrorEvent -> {
-                FileLogger.e(TAG, "Downlink error code=${event.code} msg=${event.message}")
+                FileLogger.e(TAG, "Downlink error code=${event.code} msg=${event.message.take(200)}")
+                if (maybeRetryWithoutWebSearch(token, event.code, event.message)) {
+                    return
+                }
                 handleEngineErrorOnWorker(token, formatFriendlyError(event.code, event.message))
             }
-            is SeeduplexDownlinkEvent.SessionUpdated,
-            is SeeduplexDownlinkEvent.ResponseDone,
-            is SeeduplexDownlinkEvent.Unknown -> Unit
+            is SeeduplexDownlinkEvent.SessionUpdated -> Unit
+            is SeeduplexDownlinkEvent.ResponseDone -> {
+                val before = assistantTranscript.displayText()
+                val displayText = assistantTranscript.onResponseDone(event.responseId, event.text)
+                if (displayText != before && displayText.isNotEmpty()) {
+                    lastConfirmedAssistantText = displayText
+                    updateSnapshot { it.copy(assistantText = displayText) }
+                }
+                if (event.text.isNotEmpty()) {
+                    FileLogger.i(
+                        TAG,
+                        "Assistant response.done responseId=${event.responseId}" +
+                            " eventChars=${event.text.length} totalChars=${displayText.length}"
+                    )
+                }
+            }
+            is SeeduplexDownlinkEvent.Unknown -> {
+                // Log each unhandled event type once per session to keep diagnostics useful
+                // without spamming the log with every audio chunk.
+                val unknownType = event.type.ifEmpty { "<missing-type>" }
+                if (loggedUnknownEventTypes.add(unknownType)) {
+                    FileLogger.i(TAG, "Unhandled downlink event type=$unknownType")
+                }
+            }
         }
     }
 
     private fun handleFunctionCalls(token: Int, calls: List<VoiceToolCallRequest>) {
-        if (calls.isEmpty()) return
+        if (calls.isEmpty()) {
+            FileLogger.w(TAG, "Function call event contained no parsable items; keeping normal response path")
+            return
+        }
         val ctx = appContext ?: return
-        val allowDoorLock = activeConfig?.allowDoorLockTool == true
         FileLogger.i(TAG, "Function calls requested count=${calls.size} names=${calls.map { it.name }}")
 
         updateSnapshot {
@@ -747,7 +955,7 @@ object DoubaoVoiceEngineManager {
         toolExecutor.execute {
             val executor = VoiceVehicleToolExecutor(BydVehicleControlBackend(ctx))
             val outcomes = calls.map { call ->
-                runCatching { executor.execute(call, allowDoorLock) }
+                runCatching { executor.execute(call) }
                     .getOrElse { error ->
                         FileLogger.e(TAG, "Tool execution crashed name=${call.name}", error)
                         VoiceToolExecutionOutcome(
@@ -810,6 +1018,64 @@ object DoubaoVoiceEngineManager {
                 }
             }
         }
+    }
+
+    /**
+     * If a session with built-in web search enabled fails (typically because the account has
+     * not opened the fusion search service or the search key is rejected), transparently
+     * retry once with web search disabled so normal chat / vehicle control still works.
+     */
+    private fun maybeRetryWithoutWebSearch(token: Int, code: String, message: String): Boolean {
+        if (token != sessionToken.get()) return false
+        if (!activeSessionWebSearch || webSearchStage >= 2) return false
+        val cfg = activeConfig ?: return false
+        val beforeReady = sessionCreatedToken != token
+        val searchRelated = isWebSearchRelatedError(code, message)
+        if (!beforeReady && !searchRelated) return false
+        if (beforeReady && !searchRelated && isNonSearchSessionError(code, message)) return false
+        val ctx = appContext ?: return false
+        val apiKey = cfg.effectiveApiKey()
+        webSearchStage = if (webSearchStage == 0 && cfg.webSearchType.isBlank()) 2 else webSearchStage + 1
+        val nextConfig = when (webSearchStage) {
+            1 -> cfg.copy(webSearchType = "")
+            else -> cfg.copy(enableWebSearch = false)
+        }
+        activeSessionWebSearch = nextConfig.enableWebSearch
+        FileLogger.w(
+            TAG,
+            "Web-search session failed code=${code.ifEmpty { "-" }} msg=${message.take(160)}; " +
+                "retry stage=$webSearchStage webSearch=${nextConfig.enableWebSearch} " +
+                "type=${nextConfig.webSearchType.ifEmpty { "<server-default>" }}"
+        )
+        val nextToken = sessionToken.incrementAndGet()
+        workerHandler.post {
+            if (nextToken != sessionToken.get()) return@post
+            startSessionOnWorker(ctx, nextConfig, apiKey, nextToken)
+        }
+        return true
+    }
+
+    private fun isWebSearchRelatedError(code: String, message: String): Boolean {
+        if (code == "42000020") return true
+        val lower = message.lowercase()
+        return lower.contains("websearch") ||
+            lower.contains("web_search") ||
+            lower.contains("volc_web") ||
+            lower.contains("web_agent") ||
+            lower.contains("bot_id") ||
+            lower.contains("search api") ||
+            lower.contains("联网") ||
+            lower.contains("搜索服务")
+    }
+
+    private fun isNonSearchSessionError(code: String, message: String): Boolean {
+        val lower = message.lowercase()
+        return code.startsWith("401") ||
+            lower.contains("invalid api key") ||
+            lower.contains("unauthorized") ||
+            lower.contains("auth") ||
+            lower.contains("invalid_speaker") ||
+            lower.contains("exceededconcurrent")
     }
 
     private fun ensureAecModelFile(context: Context): String? {
@@ -904,8 +1170,10 @@ object DoubaoVoiceEngineManager {
         val timeoutMs = (activeConfig?.clampedIdleTimeoutSeconds()
             ?: VoiceAssistantConfig.DEFAULT_IDLE_TIMEOUT_SECONDS) * 1000L
         mainHandler.removeCallbacks(idleTimeoutRunnable)
+        mainHandler.removeCallbacks(voiceWatchdogRunnable)
         if (isSessionActive()) {
             mainHandler.postDelayed(idleTimeoutRunnable, timeoutMs)
+            mainHandler.postDelayed(voiceWatchdogRunnable, VOICE_WATCHDOG_INTERVAL_MS)
         }
     }
 
@@ -947,7 +1215,6 @@ object DoubaoVoiceEngineManager {
      * without allocating strings or touching the worker queue.
      */
     private fun handleAudioAmplitudeFast(type: Int, data: ByteArray, len: Int) {
-        if (amplitudeListeners.isEmpty()) return
         val currentState = currentSnapshot.state
         val isPlayerFrame = type == SpeechEngineDefines.MESSAGE_TYPE_DIALOG_PLAYER_AUDIO
         if (isPlayerFrame && currentState != VoiceSessionState.SPEAKING) return
@@ -975,8 +1242,15 @@ object DoubaoVoiceEngineManager {
         val rms = sqrt(sumSquares / count) / 32768.0
         // Boost typical speech RMS (~0.02..0.25) into visually expressive 0..1 range.
         val normalized = (rms * 4.5).toFloat().coerceIn(0f, 1f)
-        mainHandler.post {
-            amplitudeListeners.forEach { it.onAmplitude(normalized) }
+        // Recorder frames are not proof of human voice (car noise/music also produce energy);
+        // only TTS playback frames are verified voice.
+        if (isPlayerFrame && normalized >= TTS_AUDIBLE_AMPLITUDE_THRESHOLD) {
+            markVoiceActivity()
+        }
+        if (amplitudeListeners.isNotEmpty()) {
+            mainHandler.post {
+                amplitudeListeners.forEach { it.onAmplitude(normalized) }
+            }
         }
     }
 }

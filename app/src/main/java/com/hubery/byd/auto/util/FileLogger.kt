@@ -139,7 +139,10 @@ object FileLogger {
                 tr?.let { sink.write(stackTrace(it)) }
 
                 if (hasStoragePermission()) {
-                    val public = publicSink ?: LogSink(getPublicLogDir()).also { publicSink = it }
+                    val publicDir = getPublicLogDir()
+                    // 公共目录可能被用户清理，或授权晚于应用启动；确保目录存在后再懒建 sink。
+                    if (!publicDir.exists()) publicDir.mkdirs()
+                    val public = publicSink ?: LogSink(publicDir).also { publicSink = it }
                     public.write(line)
                     tr?.let { public.write(stackTrace(it)) }
                 }
@@ -160,7 +163,9 @@ object FileLogger {
         val context = appContext ?: return false
         val now = System.currentTimeMillis()
         val cached = publicStorageAllowed
-        if (cached != null && now - publicStorageCheckedAt < PERMISSION_CACHE_MS) return cached
+        // 授权完成前缓存 false 时缩短复查间隔，避免重新授权后公共日志目录长时间不重建。
+        val cacheTtl = if (cached == false) 2_000L else PERMISSION_CACHE_MS
+        if (cached != null && now - publicStorageCheckedAt < cacheTtl) return cached
 
         val allowed = try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -225,6 +230,9 @@ object FileLogger {
                 writer?.close()
             } catch (_: IOException) {
                 // Reopen even if the previous writer failed to close.
+            }
+            if (!directory.exists() && !directory.mkdirs()) {
+                throw IOException("Cannot create log directory: ${directory.absolutePath}")
             }
             val file = resolveActiveLogFile(directory, today)
             activeFile = file

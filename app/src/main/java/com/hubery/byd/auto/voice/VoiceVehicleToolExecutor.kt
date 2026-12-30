@@ -15,7 +15,7 @@ data class VoiceToolExecutionOutcome(
 class VoiceVehicleToolExecutor(
     private val backend: VehicleControlBackend
 ) {
-    fun execute(call: VoiceToolCallRequest, allowDoorLock: Boolean): VoiceToolExecutionOutcome {
+    fun execute(call: VoiceToolCallRequest): VoiceToolExecutionOutcome {
         val args = try {
             if (call.argumentsJson.isBlank()) JSONObject() else JSONObject(call.argumentsJson)
         } catch (e: Exception) {
@@ -31,16 +31,13 @@ class VoiceVehicleToolExecutor(
             VoiceVehicleToolRegistry.TOOL_CONTROL_WINDOW -> executeWindow(call.callId, args)
             VoiceVehicleToolRegistry.TOOL_CONTROL_SUNROOF -> executeSunroof(call.callId, args)
             VoiceVehicleToolRegistry.TOOL_CONTROL_AC -> executeAc(call.callId, args)
-            VoiceVehicleToolRegistry.TOOL_CONTROL_SEAT -> executeSeat(call.callId, args)
             VoiceVehicleToolRegistry.TOOL_CONTROL_SYSTEM_UI -> executeSystemUi(call.callId, args)
-            VoiceVehicleToolRegistry.TOOL_CONTROL_VEHICLE_FEATURE -> executeVehicleFeature(call.callId, args)
             VoiceVehicleToolRegistry.TOOL_NAVIGATE_PRESET -> executeNavigate(call.callId, args)
             VoiceVehicleToolRegistry.TOOL_NAVIGATE_TO -> executeNavigateTo(call.callId, args)
             VoiceVehicleToolRegistry.TOOL_OPEN_APP -> executeOpenApp(call.callId, args)
             VoiceVehicleToolRegistry.TOOL_PLAY_MUSIC -> executePlayMusic(call.callId, args)
             VoiceVehicleToolRegistry.TOOL_CONTROL_MEDIA -> executeControlMedia(call.callId, args)
             VoiceVehicleToolRegistry.TOOL_QUERY_STATUS -> executeQueryStatus(call.callId, args)
-            VoiceVehicleToolRegistry.TOOL_CONTROL_DOOR_LOCK -> executeDoorLock(call.callId, args, allowDoorLock)
             VoiceVehicleToolRegistry.TOOL_END_SESSION -> outcome(
                 callId = call.callId,
                 ok = true,
@@ -62,6 +59,9 @@ class VoiceVehicleToolExecutor(
             ?: return outcome(callId, false, "缺少或不支持的车窗目标参数 target", "车窗参数无效")
         val action = WindowAction.fromId(args.optString("action"))
             ?: return outcome(callId, false, "缺少或不支持的车窗动作参数 action", "车窗参数无效")
+        if (!isConfirmed(args)) {
+            return needsConfirmation(callId, "${action.verb}${target.displayName}")
+        }
 
         val op = backend.controlWindow(target, action)
         return outcome(callId, op.ok, op.message, op.message)
@@ -72,15 +72,32 @@ class VoiceVehicleToolExecutor(
             ?: return outcome(callId, false, "缺少或不支持的部件参数 part", "天窗参数无效")
         val action = SunroofAction.fromId(args.optString("action"))
             ?: return outcome(callId, false, "缺少或不支持的动作参数 action", "天窗参数无效")
+        if (!isConfirmed(args)) {
+            return needsConfirmation(callId, "${action.verb}${part.displayName}")
+        }
 
         val op = backend.controlSunroof(part, action)
         return outcome(callId, op.ok, op.message, op.message)
     }
 
+    private fun isConfirmed(args: JSONObject): Boolean = args.optBooleanOrNull("confirmed") == true
+
+    private fun needsConfirmation(callId: String, summary: String): VoiceToolExecutionOutcome {
+        val payload = JSONObject()
+            .put("ok", false)
+            .put("needs_confirmation", true)
+            .put("detail", "尚未执行：$summary。请先向用户复述该操作并询问是否确认；用户明确回答确认后，再调用本工具并传入 confirmed=true。")
+            .toString()
+        return VoiceToolExecutionOutcome(
+            output = VoiceToolCallOutput(callId = callId, resultText = payload),
+            ok = false,
+            badgeText = "等待确认"
+        )
+    }
+
     private fun executeAc(callId: String, args: JSONObject): VoiceToolExecutionOutcome {
         val request = AcControlRequest(
             power = args.optBooleanOrNull("power"),
-            rearPower = args.optBooleanOrNull("rear_power"),
             driverTemp = args.optIntOrNull("driver_temp"),
             passengerTemp = args.optIntOrNull("passenger_temp"),
             driverTempDelta = args.optIntOrNull("driver_temp_delta"),
@@ -95,38 +112,12 @@ class VoiceVehicleToolExecutor(
             ventilation = args.optBooleanOrNull("ventilation"),
             compressor = args.optBooleanOrNull("compressor"),
             maxCooling = args.optBooleanOrNull("max_cooling"),
-            dualZoneSync = args.optBooleanOrNull("dual_zone_sync"),
-            rearWindLevel = args.optIntOrNull("rear_wind_level"),
-            rearLock = args.optBooleanOrNull("rear_lock"),
-            quickClean = args.optBooleanOrNull("quick_clean"),
-            autoClean = args.optBooleanOrNull("auto_clean"),
-            anion = args.optBooleanOrNull("anion")
+            dualZoneSync = args.optBooleanOrNull("dual_zone_sync")
         )
         if (!request.hasAnyField()) {
             return outcome(callId, false, "请至少指定一个空调控制参数", "空调参数为空")
         }
         val op = backend.controlAc(request)
-        return outcome(callId, op.ok, op.message, op.message)
-    }
-
-    private fun executeSeat(callId: String, args: JSONObject): VoiceToolExecutionOutcome {
-        val seat = SeatTarget.fromId(args.optString("seat"))
-            ?: return outcome(callId, false, "缺少或不支持的座椅位置 seat", "座椅参数无效")
-        val feature = SeatFeature.fromId(args.optString("feature"))
-            ?: return outcome(callId, false, "缺少或不支持的座椅功能 feature", "座椅参数无效")
-        val level = args.optIntOrNull("level")
-        val massageMode = args.optNonBlankString("massage_mode")?.let { raw ->
-            MassageMode.fromId(raw)
-                ?: return outcome(callId, false, "不支持的按摩模式 massage_mode：$raw", "按摩模式无效")
-        }
-        if (feature != SeatFeature.MASSAGE && level == null) {
-            return outcome(callId, false, "缺少座椅档位 level（0~2）", "座椅档位缺失")
-        }
-        if (feature == SeatFeature.MASSAGE && level == null && massageMode == null) {
-            return outcome(callId, false, "请指定按摩档位 level（0~3）或按摩模式 massage_mode", "按摩参数缺失")
-        }
-
-        val op = backend.controlSeat(seat, feature, level, massageMode)
         return outcome(callId, op.ok, op.message, op.message)
     }
 
@@ -138,30 +129,6 @@ class VoiceVehicleToolExecutor(
         val firstApp = args.optNonBlankString("first_app")
         val secondApp = args.optNonBlankString("second_app")
         val op = backend.controlSystemUi(action, firstApp, secondApp)
-        return outcome(
-            callId,
-            op.ok,
-            op.message,
-            op.message,
-            op.closeSessionAfterReply,
-            op.postCloseAction,
-            op.releaseAudioFocusAfterReply,
-            op.postReplyAction
-        )
-    }
-
-    private fun executeVehicleFeature(callId: String, args: JSONObject): VoiceToolExecutionOutcome {
-        val request = VehicleFeatureRequest(
-            engineSound = args.optBooleanOrNull("engine_sound"),
-            engineSoundSource = args.optIntOrNull("engine_sound_source"),
-            steeringWheelHeating = args.optBooleanOrNull("steering_wheel_heating"),
-            daytimeLight = args.optBooleanOrNull("daytime_light"),
-            energyFeedback = args.optNonBlankString("energy_feedback")
-        )
-        if (!request.hasAnyField()) {
-            return outcome(callId, false, "请至少指定一个车辆扩展功能参数", "功能参数为空")
-        }
-        val op = backend.controlVehicleFeature(request)
         return outcome(
             callId,
             op.ok,
@@ -284,28 +251,6 @@ class VoiceVehicleToolExecutor(
         val scope = StatusScope.fromId(args.optString("scope", "all"))
         val op = backend.queryVehicleStatus(scope)
         return outcome(callId, op.ok, op.message, "已查询车辆状态")
-    }
-
-    private fun executeDoorLock(
-        callId: String,
-        args: JSONObject,
-        allowDoorLock: Boolean
-    ): VoiceToolExecutionOutcome {
-        if (!allowDoorLock) {
-            return outcome(
-                callId = callId,
-                ok = false,
-                detail = "出于安全考虑，当前未开启语音控制门锁权限",
-                badgeText = "门锁语音控制未开启"
-            )
-        }
-        val lock = when (args.optString("action").trim().lowercase()) {
-            "lock" -> true
-            "unlock" -> false
-            else -> return outcome(callId, false, "缺少或不支持的门锁动作 action", "门锁参数无效")
-        }
-        val op = backend.controlDoorLock(lock)
-        return outcome(callId, op.ok, op.message, op.message)
     }
 
     private fun outcome(

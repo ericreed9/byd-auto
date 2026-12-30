@@ -47,9 +47,8 @@ jobs:
           RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
-          UPDATE_BASE_URL: ${{ secrets.UPDATE_BASE_URL }}
+          GITHUB_REPO: ${{ secrets.GITHUB_REPO }}
           UPDATE_SIGNING_CERT_SHA256: ${{ secrets.UPDATE_SIGNING_CERT_SHA256 }}
-          DIAGNOSTIC_UPLOAD_URL: ${{ secrets.DIAGNOSTIC_UPLOAD_URL }}
           DIAGNOSTIC_UPLOAD_TOKEN: ${{ secrets.DIAGNOSTIC_UPLOAD_TOKEN }}
           DOUBAO_API_KEY: ${{ secrets.DOUBAO_API_KEY }}
         run: |

@@ -4,7 +4,6 @@ import android.content.Context
 import android.os.Build
 import android.util.DisplayMetrics
 import android.view.WindowManager
-import com.hubery.byd.auto.manager.FloatNavBarManager
 
 internal object VoiceOverlayBounds {
 
@@ -62,11 +61,11 @@ internal object VoiceOverlayBounds {
 
     fun computeBottomOverlayMarginPx(ctx: Context): Int {
         val metrics = ctx.resources.displayMetrics
-        val navBounds = FloatNavBarManager.getNavBarTopAndHeightOnScreen()
         return computeBottomOverlayMarginPx(
             appHeightPx = metrics.heightPixels,
             realHeightPx = getRealScreenHeightPx(ctx, metrics.heightPixels),
-            navBarTopOnScreenPx = navBounds?.first,
+            // 已移除自定义导航栏，按系统窗口与真实屏幕高度计算底部安全边距
+            navBarTopOnScreenPx = null,
             fallbackNavHeightPx = (DEFAULT_NAV_HEIGHT_DP * metrics.density).toInt()
         )
     }
@@ -78,12 +77,11 @@ internal object VoiceOverlayBounds {
         clearancePx: Int
     ): Int {
         val metrics = ctx.resources.displayMetrics
-        val navBounds = FloatNavBarManager.getNavBarTopAndHeightOnScreen()
         return computeBallMaxY(
             minYPx = minYPx,
             appHeightPx = metrics.heightPixels,
             realHeightPx = getRealScreenHeightPx(ctx, metrics.heightPixels),
-            navBarTopOnScreenPx = navBounds?.first,
+            navBarTopOnScreenPx = null,
             fallbackNavHeightPx = (DEFAULT_NAV_HEIGHT_DP * metrics.density).toInt(),
             ballSizePx = ballSizePx,
             clearancePx = clearancePx

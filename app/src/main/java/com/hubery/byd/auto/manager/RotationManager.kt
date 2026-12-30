@@ -91,7 +91,7 @@ object RotationManager {
     fun isForceLandscapeEnabled(context: Context): Boolean {
         return context.applicationContext
             .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getBoolean(KEY_FORCE_LANDSCAPE_ENABLED, true)
+            .getBoolean(KEY_FORCE_LANDSCAPE_ENABLED, false)
     }
 
     fun setForceLandscapeEnabled(context: Context, enabled: Boolean) {

@@ -22,8 +22,9 @@
         <LinearLayout
             android:id="@+id/update_header"
             android:layout_width="match_parent"
-            android:layout_height="@dimen/cockpit_header_height"
+            android:layout_height="wrap_content"
             android:gravity="center_vertical"
+            android:minHeight="@dimen/cockpit_header_height"
             android:orientation="horizontal">
 
             <LinearLayout
@@ -33,8 +34,10 @@
                 android:orientation="vertical">
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:singleLine="true"
                     android:text="系统更新与诊断中心"
                     android:textColor="@color/cockpit_text_primary"
                     android:textSize="22sp"
@@ -75,36 +78,22 @@
             android:orientation="horizontal">
 
             <!-- Left Column: Current Installation + Diagnostic Upload -->
-            <ScrollView
+            <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_marginEnd="7dp"
                 android:layout_weight="0.86"
-                android:fillViewport="true"
-                android:overScrollMode="ifContentScrolls"
-                android:scrollbars="none">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical">
+                android:orientation="vertical">
 
                     <!-- Card 1: Current Installation & Progress -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="0dp"
-                        android:layout_weight="1"
+                        android:layout_weight="1.35"
                         android:background="@drawable/bg_cockpit_card_hero_blue"
                         android:orientation="vertical"
                         android:padding="@dimen/cockpit_card_padding">
 
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="CURRENT INSTALLATION"
-                            android:textColor="@color/cockpit_cyan"
-                            android:textSize="9.5sp"
-                            android:textStyle="bold" />
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -112,7 +101,7 @@
                             android:layout_marginTop="2dp"
                             android:text="当前安装与在线升级"
                             android:textColor="@color/cockpit_text_primary"
-                            android:textSize="16.5sp"
+                            android:textSize="16sp"
                             android:textStyle="bold" />
 
                         <LinearLayout
@@ -159,7 +148,7 @@
                                     android:layout_marginTop="2dp"
                                     android:text="@string/update_current_description"
                                     android:textColor="@color/cockpit_text_secondary"
-                                    android:textSize="10.5sp" />
+                                    android:textSize="11.5sp" />
                             </LinearLayout>
                         </LinearLayout>
 
@@ -196,7 +185,7 @@
                             android:lineSpacingExtra="2dp"
                             android:text="@string/update_security_note"
                             android:textColor="@color/cockpit_text_muted"
-                            android:textSize="10.5sp" />
+                            android:textSize="11.5sp" />
 
                         <LinearLayout
                             android:layout_width="match_parent"
@@ -206,24 +195,13 @@
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btn_update_primary"
                                 style="@style/Widget.Hubery.Button.Primary"
-                                android:layout_width="0dp"
+                                android:layout_width="match_parent"
                                 android:layout_height="44dp"
-                                android:layout_marginEnd="5dp"
-                                android:layout_weight="1.35"
                                 android:text="@string/update_check_action"
                                 app:icon="@drawable/ic_cockpit_update"
                                 app:iconGravity="textStart"
                                 app:iconSize="16dp"
                                 app:iconTint="#FFFFFF" />
-
-                            <com.google.android.material.button.MaterialButton
-                                android:id="@+id/btn_update_recheck"
-                                style="@style/Widget.Hubery.Button.Secondary"
-                                android:layout_width="0dp"
-                                android:layout_height="44dp"
-                                android:layout_marginStart="5dp"
-                                android:layout_weight="0.85"
-                                android:text="@string/update_check_again" />
                         </LinearLayout>
                     </LinearLayout>
 
@@ -231,8 +209,9 @@
                     <com.google.android.material.card.MaterialCardView
                         android:id="@+id/card_upload_diagnostics"
                         android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
+                        android:layout_height="0dp"
                         android:layout_marginTop="10dp"
+                        android:layout_weight="1"
                         app:cardBackgroundColor="@color/cockpit_bg_card"
                         app:cardCornerRadius="@dimen/cockpit_card_radius"
                         app:cardElevation="0dp"
@@ -241,7 +220,7 @@
 
                         <LinearLayout
                             android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
+                            android:layout_height="match_parent"
                             android:orientation="vertical"
                             android:padding="@dimen/cockpit_card_padding">
 
@@ -257,20 +236,13 @@
                                     android:layout_weight="1"
                                     android:orientation="vertical">
 
-                                    <TextView
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:text="DIAGNOSTIC TELEMETRY"
-                                        android:textColor="@color/cockpit_indigo"
-                                        android:textSize="9.5sp"
-                                        android:textStyle="bold" />
 
                                     <TextView
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
                                         android:text="@string/diagnostic_upload_title"
                                         android:textColor="@color/cockpit_text_primary"
-                                        android:textSize="15.5sp"
+                                        android:textSize="16sp"
                                         android:textStyle="bold" />
 
                                     <TextView
@@ -300,6 +272,11 @@
                                 </FrameLayout>
                             </LinearLayout>
 
+                            <Space
+                                android:layout_width="match_parent"
+                                android:layout_height="0dp"
+                                android:layout_weight="1" />
+
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btn_upload_diagnostics"
                                 style="@style/Widget.Hubery.Button.Secondary"
@@ -313,8 +290,7 @@
                                 app:iconTint="#E2EEF9" />
                         </LinearLayout>
                     </com.google.android.material.card.MaterialCardView>
-                </LinearLayout>
-            </ScrollView>
+            </LinearLayout>
 
             <!-- Right Column: Release Notes & Verification Pipeline -->
             <com.google.android.material.card.MaterialCardView
@@ -334,13 +310,6 @@
                     android:orientation="vertical"
                     android:padding="@dimen/cockpit_card_padding">
 
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="RELEASE NOTES"
-                        android:textColor="@color/cockpit_mint"
-                        android:textSize="9.5sp"
-                        android:textStyle="bold" />
 
                     <TextView
                         android:id="@+id/tv_update_target_version"
@@ -403,9 +372,9 @@
                                 android:id="@+id/tv_step_download_tag"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="STEP 01"
+                                android:text="第 1 步"
                                 android:textColor="@color/cockpit_cyan"
-                                android:textSize="9.5sp"
+                                android:textSize="11.5sp"
                                 android:textStyle="bold" />
 
                             <TextView
@@ -433,9 +402,9 @@
                                 android:id="@+id/tv_step_verify_tag"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="STEP 02"
+                                android:text="第 2 步"
                                 android:textColor="@color/cockpit_text_muted"
-                                android:textSize="9.5sp"
+                                android:textSize="11.5sp"
                                 android:textStyle="bold" />
 
                             <TextView
@@ -462,9 +431,9 @@
                                 android:id="@+id/tv_step_install_tag"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="STEP 03"
+                                android:text="第 3 步"
                                 android:textColor="@color/cockpit_text_muted"
-                                android:textSize="9.5sp"
+                                android:textSize="11.5sp"
                                 android:textStyle="bold" />
 
                             <TextView

@@ -19,9 +19,9 @@ import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import java.util.UUID
 import java.util.concurrent.TimeUnit
 import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 import kotlin.coroutines.coroutineContext
 
@@ -32,9 +32,13 @@ sealed interface DiagnosticUploadResult {
 
 object DiagnosticReportManager {
     private const val TAG = "DiagnosticReportManager"
-    private val UPLOAD_URL = BuildConfig.DIAGNOSTIC_UPLOAD_URL
+    private const val GIST_ENDPOINT = "https://api.github.com/gists"
     private const val CONNECT_TIMEOUT_MS = 10_000
     private const val READ_TIMEOUT_MS = 60_000
+    private const val GIST_MAX_FILE_CHARS = 120_000
+    private const val GIST_MAX_TOTAL_CHARS = 900_000
+    private const val GIST_MAX_SOURCE_BYTES_PER_ENTRY = 4L * 1024L * 1024L
+    private const val GIST_MAX_BODY_BYTES = 8L * 1024L * 1024L
     private const val MAX_SOURCE_BYTES = 16L * 1024L * 1024L
     private const val MAX_SINGLE_TEXT_BYTES = 4L * 1024L * 1024L
     private const val RECENT_FILE_AGE_MS = 10L * 24L * 60L * 60L * 1000L
@@ -132,12 +136,12 @@ object DiagnosticReportManager {
     }
 
     private fun buildBindingSummary(context: Context): String {
-        val mappings = BluetoothKeyManager.getMappings().toSortedMap()
+        val mappings = KeyBindingManager.getMappings().toSortedMap()
         return buildString {
             appendLine("mappingCount=${mappings.size}")
             mappings.forEach { (mappingKey, commandId) ->
                 val packageName = if (commandId == 100) {
-                    BluetoothKeyManager.getMappedPackage(context, mappingKey)
+                    KeyBindingManager.getMappedPackage(context, mappingKey)
                 } else {
                     ""
                 }
@@ -217,23 +221,35 @@ object DiagnosticReportManager {
         archive: File,
         reason: String
     ): DiagnosticUploadResult {
-        if (UPLOAD_URL.isBlank()) {
-            throw IOException("未配置诊断上传地址")
+        val token = BuildConfig.DIAGNOSTIC_UPLOAD_TOKEN.trim()
+        if (token.isEmpty()) {
+            throw IOException("未配置 GitHub Token（local.properties 中 diagnostic.upload.token）")
         }
-        val boundary = "----HuberyDiagnostic${UUID.randomUUID().toString().replace("-", "")}"
-        val connection = (URL(UPLOAD_URL).openConnection() as HttpURLConnection).apply {
+        val files = buildGistFiles(archive)
+        val description =
+            "BydAuto 诊断日志 · ${Build.MANUFACTURER} ${Build.MODEL} · " +
+                "v${BuildConfig.VERSION_NAME} · $reason"
+        val payload = JSONObject()
+            .put("description", description)
+            .put("public", false)
+            .put("files", files)
+            .toString()
+        val bytes = payload.toByteArray(Charsets.UTF_8)
+        if (bytes.size > GIST_MAX_BODY_BYTES) {
+            throw IOException("诊断日志过大，无法上传到 GitHub Gist")
+        }
+
+        val connection = (URL(GIST_ENDPOINT).openConnection() as HttpURLConnection).apply {
             connectTimeout = CONNECT_TIMEOUT_MS
             readTimeout = READ_TIMEOUT_MS
             requestMethod = "POST"
             doOutput = true
             useCaches = false
             instanceFollowRedirects = false
-            setChunkedStreamingMode(128 * 1024)
-            setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
-            setRequestProperty("Accept", "application/json")
-            if (BuildConfig.DIAGNOSTIC_UPLOAD_TOKEN.isNotBlank()) {
-                setRequestProperty("X-Diagnostic-Token", BuildConfig.DIAGNOSTIC_UPLOAD_TOKEN)
-            }
+            setRequestProperty("Authorization", "Bearer $token")
+            setRequestProperty("Accept", "application/vnd.github+json")
+            setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+            setRequestProperty("Content-Type", "application/json; charset=utf-8")
             setRequestProperty(
                 "User-Agent",
                 "HuberyBYDAuto/${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
@@ -241,75 +257,103 @@ object DiagnosticReportManager {
         }
 
         try {
-            BufferedOutputStream(connection.outputStream, 128 * 1024).use { output ->
-                fun writeText(value: String) {
-                    output.write(value.toByteArray(Charsets.UTF_8))
-                }
-
-                val fields = linkedMapOf(
-                    "packageName" to BuildConfig.APPLICATION_ID,
-                    "installId" to AppDiagnostics.installId(context),
-                    "versionCode" to BuildConfig.VERSION_CODE.toString(),
-                    "versionName" to BuildConfig.VERSION_NAME,
-                    "manufacturer" to Build.MANUFACTURER,
-                    "model" to Build.MODEL,
-                    "sdkInt" to Build.VERSION.SDK_INT.toString(),
-                    "reason" to reason
-                )
-                fields.forEach { (name, value) ->
-                    writeText("--$boundary\r\n")
-                    writeText("Content-Disposition: form-data; name=\"$name\"\r\n\r\n")
-                    writeText(value.replace("\r", " ").replace("\n", " "))
-                    writeText("\r\n")
-                }
-
-                writeText("--$boundary\r\n")
-                writeText(
-                    "Content-Disposition: form-data; name=\"diagnostic\"; " +
-                        "filename=\"${archive.name}\"\r\n"
-                )
-                writeText("Content-Type: application/zip\r\n\r\n")
-                archive.inputStream().buffered(128 * 1024).use { input ->
-                    val buffer = ByteArray(128 * 1024)
-                    while (true) {
-                        coroutineContext.ensureActive()
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        output.write(buffer, 0, count)
-                    }
-                }
-                writeText("\r\n--$boundary--\r\n")
+            connection.outputStream.use { output ->
+                output.write(bytes)
+                output.flush()
             }
-
             val responseCode = connection.responseCode
             val stream = if (responseCode in 200..299) {
                 connection.inputStream
             } else {
                 connection.errorStream
             }
-            val responseBody = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+            val responseBody = stream
+                ?.bufferedReader(Charsets.UTF_8)
+                ?.use { it.readText() }
                 .orEmpty()
-            if (responseCode != HttpURLConnection.HTTP_CREATED) {
-                val serverMessage = runCatching {
+            if (responseCode != HttpURLConnection.HTTP_CREATED &&
+                responseCode != HttpURLConnection.HTTP_OK
+            ) {
+                val message = runCatching {
                     JSONObject(responseBody).optString("message")
-                }.getOrNull()
+                }.getOrNull().orEmpty().trim()
                 throw IOException(
-                    serverMessage?.takeIf { it.isNotBlank() }
-                        ?: "服务器返回 $responseCode"
+                    when (responseCode) {
+                        401 -> "GitHub Token 无效或已过期"
+                        403 -> message.takeIf { it.isNotEmpty() }?.let {
+                            "GitHub 拒绝上传：$it"
+                        } ?: "GitHub 拒绝上传（Token 缺少 gist 权限或触发限流）"
+                        422 -> message.takeIf { it.isNotEmpty() } ?: "诊断内容被 GitHub 拒绝"
+                        else -> message.takeIf { it.isNotEmpty() } ?: "GitHub 返回 $responseCode"
+                    }
                 )
             }
-            val payload = JSONObject(responseBody)
-            if (payload.optInt("code", -1) != 0) {
-                throw IOException(payload.optString("message", "服务器拒绝诊断日志"))
+            val payloadJson = JSONObject(responseBody)
+            val gistId = payloadJson.optString("id").ifBlank {
+                payloadJson.optString("html_url")
             }
-            val reportId = payload.getString("reportId")
-            FileLogger.i(TAG, "Diagnostic upload succeeded reportId=$reportId")
+            if (gistId.isBlank()) {
+                throw IOException("GitHub 未返回 Gist 编号")
+            }
+            val htmlUrl = payloadJson.optString("html_url").ifBlank { gistId }
+            FileLogger.i(TAG, "Diagnostic upload succeeded gist=$htmlUrl")
             return DiagnosticUploadResult.Success(
-                reportId = reportId,
-                uploadedAt = payload.optString("uploadedAt", isoTimestamp())
+                reportId = gistId,
+                uploadedAt = payloadJson.optString("updated_at").ifBlank { isoTimestamp() }
             )
         } finally {
             connection.disconnect()
+        }
+    }
+
+    private fun buildGistFiles(archive: File): JSONObject {
+        val files = JSONObject()
+        var totalChars = 0
+        ZipFile(archive).use { zip ->
+            val entries = zip.entries().asSequence()
+                .filter { !it.isDirectory }
+                .sortedBy { it.name }
+                .toList()
+            for (entry in entries) {
+                if (totalChars >= GIST_MAX_TOTAL_CHARS) break
+                val limit = minOf(
+                    GIST_MAX_FILE_CHARS.toLong(),
+                    (GIST_MAX_TOTAL_CHARS - totalChars).toLong(),
+                    GIST_MAX_SOURCE_BYTES_PER_ENTRY
+                ).toInt()
+                val text = readZipEntryText(zip, entry, limit)
+                val fileName = entry.name.replace("/", "__").ifBlank { "content.txt" }
+                files.put(
+                    fileName,
+                    JSONObject().put("content", text.ifEmpty { "(empty)" })
+                )
+                totalChars += text.length
+            }
+        }
+        if (files.length() == 0) {
+            files.put("diagnostic.txt", JSONObject().put("content", "(empty diagnostic archive)"))
+        }
+        return files
+    }
+
+    private fun readZipEntryText(zip: ZipFile, entry: ZipEntry, maxChars: Int): String {
+        return zip.getInputStream(entry).bufferedReader(Charsets.UTF_8).use { reader ->
+            val builder = StringBuilder()
+            val buffer = CharArray(8192)
+            while (builder.length < maxChars) {
+                val want = minOf(buffer.size, maxChars - builder.length)
+                val read = reader.read(buffer, 0, want)
+                if (read < 0) break
+                builder.append(buffer, 0, read)
+            }
+            val truncated = reader.read() >= 0
+            if (truncated) {
+                val marker = "…(truncated, showing tail)\n"
+                val budget = maxOf(0, maxChars - marker.length)
+                marker + builder.toString().takeLast(budget)
+            } else {
+                builder.toString()
+            }
         }
     }
 

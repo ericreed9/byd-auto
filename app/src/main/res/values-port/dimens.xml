@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 竖屏（宽度约 720dp）下收窄左侧导航栏与页面留白，给内容区留出更多宽度 -->
+    <dimen name="cockpit_rail_width">84dp</dimen>
+    <dimen name="cockpit_stage_padding_h">12dp</dimen>
+    <dimen name="cockpit_stage_padding_v">10dp</dimen>
+    <dimen name="cockpit_card_padding">12dp</dimen>
+    <dimen name="cockpit_header_height">48dp</dimen>
+    <dimen name="cockpit_card_radius">16dp</dimen>
+    <dimen name="cockpit_gap">10dp</dimen>
+</resources>

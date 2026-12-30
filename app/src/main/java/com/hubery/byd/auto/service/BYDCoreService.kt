@@ -12,6 +12,7 @@ import com.hubery.byd.auto.util.FileLogger
 class BYDCoreService : Service() {
     override fun onCreate() {
         super.onCreate()
+        isRunning = true
         FileLogger.i(TAG, "Core service created")
         
         startForegroundService()
@@ -31,34 +32,23 @@ class BYDCoreService : Service() {
         com.hubery.byd.auto.manager.RotationManager.ensureApplied(this)
         
         // 初始化按键映射管理器
-        com.hubery.byd.auto.manager.BluetoothKeyManager.init(this)
+        com.hubery.byd.auto.manager.KeyBindingManager.init(this)
+        // 默认把方向盘右侧滚轮按下键（293，原静音键）作为透明底盘切换快捷键
+        com.hubery.byd.auto.manager.PanoramaKeyManager.ensureDefaultShortcut(this)
 
-        // 自制 BLE 按键依赖的 GATT 服务随核心服务默认启动。
-        startBleDeviceService()
-        
         // 启动 Guardian 守护进程，负责持续监控和 ADB 强杀复活闭环
-        try {
-            val guardianIntent = android.content.Intent(this, com.hubery.byd.auto.service.BYDGuardianService::class.java)
-            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
-                startForegroundService(guardianIntent)
-            } else {
-                startService(guardianIntent)
-            }
-        } catch (e: Exception) {
-            FileLogger.e(TAG, "Failed to start GuardianService", e)
-        }
+        BYDGuardianService.start(this)
         
-        // 触发一次性的提权流程 (GuardianService 将负责兜底)
-        com.hubery.byd.auto.manager.NavBarRecoveryManager.ensureNavBarShown(this)
+        // 触发一次性启动流程 (GuardianService 将负责无障碍服务兜底)
         com.hubery.byd.auto.voice.FloatVoiceBallManager.ensureShown(this)
+        // 开机/重启后系统窗口可能尚未完全就绪，延迟再确保一次悬浮球显示
+        mainHandler.postDelayed(ballEnsureRunnable, BALL_ENSURE_RETRY_DELAY_MS)
     }
 
-    private fun startBleDeviceService() {
-        try {
-            startService(Intent(this, BleDeviceService::class.java))
-            FileLogger.i(TAG, "BLE device service start requested")
-        } catch (e: Exception) {
-            FileLogger.e(TAG, "Failed to start BLE device service", e)
+    private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val ballEnsureRunnable = Runnable {
+        if (isRunning) {
+            com.hubery.byd.auto.voice.FloatVoiceBallManager.ensureShown(applicationContext)
         }
     }
 
@@ -92,7 +82,23 @@ class BYDCoreService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (isRunning) {
+            com.hubery.byd.auto.voice.FloatVoiceBallManager.ensureShown(applicationContext)
+        }
         return START_STICKY
+    }
+
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        super.onTaskRemoved(rootIntent)
+        FileLogger.w(TAG, "Core task removed; scheduling restart")
+        ServiceRestartScheduler.scheduleRestart(applicationContext)
+    }
+
+    override fun onDestroy() {
+        isRunning = false
+        mainHandler.removeCallbacks(ballEnsureRunnable)
+        FileLogger.i(TAG, "Core service destroyed")
+        super.onDestroy()
     }
 
     override fun onBind(intent: Intent?): IBinder? {
@@ -101,6 +107,24 @@ class BYDCoreService : Service() {
 
     companion object {
         private const val TAG = "BYDCoreService"
+        private const val BALL_ENSURE_RETRY_DELAY_MS = 3_000L
+
+        fun start(context: android.content.Context) {
+            try {
+                val appContext = context.applicationContext
+                val intent = Intent(appContext, BYDCoreService::class.java)
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                    appContext.startForegroundService(intent)
+                } else {
+                    appContext.startService(intent)
+                }
+            } catch (e: Exception) {
+                FileLogger.e(TAG, "Failed to start BYDCoreService", e)
+            }
+        }
+        @Volatile
+        @JvmField
+        var isRunning = false
         @JvmField
         var acDevice: BYDAutoAcDevice? = null
         @JvmField

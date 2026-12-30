@@ -13,7 +13,6 @@ class SetupStatusTest {
         overlay: Boolean = true,
         accessibilityInSettings: Boolean = true,
         accessibilityRunning: Boolean = true,
-        bluetoothLocation: Boolean = true,
         unknownInstall: Boolean = true
     ) = SetupStatus(
         adbConnected = adbConnected,
@@ -22,12 +21,11 @@ class SetupStatusTest {
         overlay = overlay,
         accessibilityInSettings = accessibilityInSettings,
         accessibilityRunning = accessibilityRunning,
-        bluetoothLocation = bluetoothLocation,
         unknownInstall = unknownInstall
     )
 
     @Test
-    fun `core ready only needs overlay accessibility and bluetooth`() {
+    fun `core ready only needs overlay and accessibility`() {
         val status = status(
             adbConnected = false,
             writeSecureSettings = false,
@@ -46,16 +44,15 @@ class SetupStatusTest {
     }
 
     @Test
-    fun `missing core items lists overlay accessibility and bluetooth`() {
+    fun `missing core items lists overlay and accessibility`() {
         val status = status(
             overlay = false,
             accessibilityRunning = false,
-            accessibilityInSettings = false,
-            bluetoothLocation = false
+            accessibilityInSettings = false
         )
 
         assertEquals(
-            listOf(SetupItem.OVERLAY, SetupItem.ACCESSIBILITY, SetupItem.BLUETOOTH),
+            listOf(SetupItem.OVERLAY, SetupItem.ACCESSIBILITY),
             status.missingCoreItems
         )
         assertFalse(status.coreReady)

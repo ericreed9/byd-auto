@@ -2,7 +2,7 @@
 
 ## 项目简介
 - 比亚迪 DiLink 车机控制 App（`com.hubery.byd.auto`），Kotlin / Java 单模块 Android 工程。
-- 主要模块：`manager/`（车控与系统能力）、`service/`（前台服务、无障碍、BLE）、`sdk/`（BYD SDK 反射包装）、`adb/`（本地 ADB 客户端）、`ui/`、`voice/`。
+- 主要模块：`manager/`（车控与系统能力）、`service/`（前台服务、无障碍）、`sdk/`（BYD SDK 反射包装）、`adb/`（本地 ADB 客户端）、`ui/`、`voice/`。
 
 ## 构建与版本
 - 版本基线见 `gradle.properties`（当前 `2.0.0` / `20000`）。

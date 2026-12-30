@@ -12,9 +12,6 @@ internal object PermissionAutoGrantShell {
     private const val PERM_RECORD_AUDIO = "android.permission.RECORD_AUDIO"
     private const val PERM_READ_EXTERNAL_STORAGE = "android.permission.READ_EXTERNAL_STORAGE"
     private const val PERM_WRITE_EXTERNAL_STORAGE = "android.permission.WRITE_EXTERNAL_STORAGE"
-    private const val PERM_BLUETOOTH_SCAN = "android.permission.BLUETOOTH_SCAN"
-    private const val PERM_BLUETOOTH_CONNECT = "android.permission.BLUETOOTH_CONNECT"
-    private const val PERM_BLUETOOTH_ADVERTISE = "android.permission.BLUETOOTH_ADVERTISE"
 
     private val ERROR_MARKERS = listOf(
         "error:",
@@ -43,11 +40,6 @@ internal object PermissionAutoGrantShell {
         if (sdkInt < 30) {
             permissions += PERM_READ_EXTERNAL_STORAGE
             permissions += PERM_WRITE_EXTERNAL_STORAGE
-        }
-        if (sdkInt >= 31) {
-            permissions += PERM_BLUETOOTH_SCAN
-            permissions += PERM_BLUETOOTH_CONNECT
-            permissions += PERM_BLUETOOTH_ADVERTISE
         }
         return permissions
     }

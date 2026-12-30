@@ -9,7 +9,6 @@ import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.hubery.byd.auto.sdk.BYDAutoAcDevice
 import com.hubery.byd.auto.sdk.BYDAutoDoorLockDevice
-import com.hubery.byd.auto.sdk.BYDAutoLightDevice
 import com.hubery.byd.auto.sdk.BYDAutoSettingDevice
 import com.hubery.byd.auto.sdk.BYDAutoTyreDevice
 import com.hubery.byd.auto.util.FileLogger
@@ -17,7 +16,6 @@ import com.hubery.byd.auto.util.FileLogger
 class HardwareTestActivity : AppCompatActivity() {
     private lateinit var ac: BYDAutoAcDevice
     private lateinit var door: BYDAutoDoorLockDevice
-    private lateinit var light: BYDAutoLightDevice
     private lateinit var setting: BYDAutoSettingDevice
     private lateinit var tyre: BYDAutoTyreDevice
     private lateinit var statusText: TextView
@@ -27,7 +25,6 @@ class HardwareTestActivity : AppCompatActivity() {
 
         ac = BYDAutoAcDevice(this)
         door = BYDAutoDoorLockDevice(this)
-        light = BYDAutoLightDevice(this)
         setting = BYDAutoSettingDevice(this)
         tyre = BYDAutoTyreDevice(this)
 
@@ -45,7 +42,7 @@ class HardwareTestActivity : AppCompatActivity() {
         }
         layout.addView(statusText)
 
-        status("初始化完成。API是否可用:\nAC=${ac.isAvailable}\nDoor=${door.isAvailable}\nSetting=${setting.isAvailable}\nTyre=${tyre.isAvailable}\nLight=${light.isAvailable}")
+        status("初始化完成。API是否可用:\nAC=${ac.isAvailable}\nDoor=${door.isAvailable}\nSetting=${setting.isAvailable}\nTyre=${tyre.isAvailable}")
 
         addButton(layout, "【空调】打开空调") {
             val ret = ac.start()
@@ -56,13 +53,12 @@ class HardwareTestActivity : AppCompatActivity() {
             status("空调关闭结果: $ret")
         }
 
-        addButton(layout, "【车门】锁车门 (整车)") {
-            door.lockDoors()
-            status("发送了锁门指令")
-        }
-        addButton(layout, "【车门】解锁门 (整车)") {
-            door.unlockDoors()
-            status("发送了解锁指令")
+        addButton(layout, "【车门】读取门锁状态") {
+            val main = door.getDoorLockStatus(BYDAutoDoorLockDevice.AREA_MAIN)
+            val passenger = door.getDoorLockStatus(BYDAutoDoorLockDevice.AREA_PASSENGER)
+            val rearLeft = door.getDoorLockStatus(BYDAutoDoorLockDevice.AREA_REAR_LEFT)
+            val rearRight = door.getDoorLockStatus(BYDAutoDoorLockDevice.AREA_REAR_RIGHT)
+            status("门锁状态(主/副/左后/右后): $main/$passenger/$rearLeft/$rearRight\nBYD SDK 未开放落锁/解锁控制接口")
         }
 
         addButton(layout, "【胎压】读取左前轮(0)胎压") {
@@ -70,40 +66,6 @@ class HardwareTestActivity : AppCompatActivity() {
             status("左前轮胎压: $p")
         }
 
-        addButton(layout, "【座椅】主驾通风 (发送状态1)") {
-            val ret = setting.setSeatVentilatingState(BYDAutoSettingDevice.SEAT_DRIVER, 1)
-            status("主驾通风状态1: $ret")
-        }
-        addButton(layout, "【座椅】主驾通风 (发送状态2)") {
-            val ret = setting.setSeatVentilatingState(BYDAutoSettingDevice.SEAT_DRIVER, 2)
-            status("主驾通风状态2: $ret")
-        }
-        addButton(layout, "【座椅】主驾通风 (发送状态3)") {
-            val ret = setting.setSeatVentilatingState(BYDAutoSettingDevice.SEAT_DRIVER, 3)
-            status("主驾通风状态3: $ret")
-        }
-
-        addButton(layout, "【座椅】主驾加热 (发送状态1)") {
-            val ret = setting.setSeatHeatingState(BYDAutoSettingDevice.SEAT_DRIVER, 1)
-            status("主驾加热状态1: $ret")
-        }
-        addButton(layout, "【座椅】主驾加热 (发送状态2)") {
-            val ret = setting.setSeatHeatingState(BYDAutoSettingDevice.SEAT_DRIVER, 2)
-            status("主驾加热状态2: $ret")
-        }
-        addButton(layout, "【座椅】主驾加热 (发送状态3)") {
-            val ret = setting.setSeatHeatingState(BYDAutoSettingDevice.SEAT_DRIVER, 3)
-            status("主驾加热状态3: $ret")
-        }
-
-        addButton(layout, "【车灯】打开日行灯") {
-            val ret = light.setDayTimeLightState(1)
-            status("打开日行灯结果: $ret")
-        }
-        addButton(layout, "【车灯】关闭日行灯") {
-            val ret = light.setDayTimeLightState(0)
-            status("关闭日行灯结果: $ret")
-        }
     }
 
     private fun status(msg: String) {

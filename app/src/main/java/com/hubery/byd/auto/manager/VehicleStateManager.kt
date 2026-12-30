@@ -74,62 +74,11 @@ class VehicleStateManager private constructor() {
     @Volatile var acTempControlMode: Int = -1
     @Volatile var acOutTemp: Int = -1
 
-    @Volatile var rearAcStartState: Int = -1
-    @Volatile var rearAcTemp: Int = -1
-    @Volatile var rearAcWindLevel: Int = -1
-    @Volatile var rearAcWindMode: Int = -1
-    @Volatile var rearAcControlMode: Int = -1
-    @Volatile var rearAcLockState: Int = -1
-
-    @Volatile var seatVentDriver: Int = -1
-    @Volatile var seatVentPassenger: Int = -1
-    @Volatile var seatVentRearLeft: Int = -1
-    @Volatile var seatVentRearRight: Int = -1
-
-    @Volatile var seatHeatDriver: Int = -1
-    @Volatile var seatHeatPassenger: Int = -1
-    @Volatile var seatHeatRearLeft: Int = -1
-    @Volatile var seatHeatRearRight: Int = -1
-
     @Volatile var doorLockMain: Int = -1
     @Volatile var doorLockPassenger: Int = -1
     @Volatile var vin: String = ""
     @Volatile var batteryLevel: Int = -1
     @Volatile var energyType: Int = -1
-
-    fun getSeatHeat(area: Int): Int = when (area) {
-        BYDAutoSettingDevice.SEAT_DRIVER -> seatHeatDriver
-        BYDAutoSettingDevice.SEAT_PASSENGER -> seatHeatPassenger
-        BYDAutoSettingDevice.SEAT_REAR_LEFT -> seatHeatRearLeft
-        BYDAutoSettingDevice.SEAT_REAR_RIGHT -> seatHeatRearRight
-        else -> -1
-    }
-
-    fun setSeatHeat(area: Int, state: Int) {
-        when (area) {
-            BYDAutoSettingDevice.SEAT_DRIVER -> seatHeatDriver = state
-            BYDAutoSettingDevice.SEAT_PASSENGER -> seatHeatPassenger = state
-            BYDAutoSettingDevice.SEAT_REAR_LEFT -> seatHeatRearLeft = state
-            BYDAutoSettingDevice.SEAT_REAR_RIGHT -> seatHeatRearRight = state
-        }
-    }
-
-    fun getSeatVent(area: Int): Int = when (area) {
-        BYDAutoSettingDevice.SEAT_DRIVER -> seatVentDriver
-        BYDAutoSettingDevice.SEAT_PASSENGER -> seatVentPassenger
-        BYDAutoSettingDevice.SEAT_REAR_LEFT -> seatVentRearLeft
-        BYDAutoSettingDevice.SEAT_REAR_RIGHT -> seatVentRearRight
-        else -> -1
-    }
-
-    fun setSeatVent(area: Int, state: Int) {
-        when (area) {
-            BYDAutoSettingDevice.SEAT_DRIVER -> seatVentDriver = state
-            BYDAutoSettingDevice.SEAT_PASSENGER -> seatVentPassenger = state
-            BYDAutoSettingDevice.SEAT_REAR_LEFT -> seatVentRearLeft = state
-            BYDAutoSettingDevice.SEAT_REAR_RIGHT -> seatVentRearRight = state
-        }
-    }
 
     interface OnStateUpdateListener {
         fun onAcStateUpdated(state: VehicleStateManager)
@@ -247,6 +196,28 @@ class VehicleStateManager private constructor() {
         handler.postDelayed(healthCheckRunnable, 5_000L)
     }
 
+    /**
+     * 立即在后台读取一次当前空调状态并通知监听器。
+     * 用于温度/风量浮窗显示时主动同步车机当前值，而不是只等 SDK 事件推送。
+     *
+     * @param allowReconnect 设备实例不可用时是否尝试重新获取一次 BYD 设备实例
+     */
+    fun refreshAcStateNow(allowReconnect: Boolean = false) {
+        if (destroyed) return
+        val context = mContext ?: return
+        val ac = acDeviceInstance
+            ?: BYDAutoAcDevice(context).also { acDeviceInstance = it }
+        if (!ac.isAvailable && allowReconnect) {
+            ac.reconnect(context)
+            acListenerRegistered = false
+        }
+        if (!ac.isAvailable) return
+        if (!acListenerRegistered && allowReconnect) {
+            setupAcListener()
+        }
+        scheduleAcRefresh()
+    }
+
     private fun scheduleAcRefresh() {
         if (destroyed) return
         handler.removeCallbacks(acRefreshRunnable)
@@ -343,12 +314,6 @@ class VehicleStateManager private constructor() {
         acMaxCooling = ac.getAcMaxCoolingState()
         acTempControlMode = ac.getAcTemperatureControlMode()
         acOutTemp = ac.getTemprature(BYDAutoAcDevice.AREA_OUT)
-        rearAcStartState = ac.getRearAcStartState()
-        rearAcTemp = ac.getTemprature(BYDAutoAcDevice.AREA_REAR)
-        rearAcWindLevel = ac.getRearAcWindLevel()
-        rearAcWindMode = ac.getRearAcWindMode()
-        rearAcControlMode = ac.getRearAcControlMode()
-        rearAcLockState = ac.getRearAcLockState()
     }
 
     private fun refreshBodyworkState(body: BYDAutoBodyworkDevice) {

@@ -1,15 +1,14 @@
 package com.hubery.byd.auto.ui
 
-import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
+import android.os.Handler
+import android.os.Looper
 import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
-import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -19,61 +18,70 @@ import com.google.android.material.card.MaterialCardView
 import com.google.android.material.switchmaterial.SwitchMaterial
 import com.hubery.byd.auto.BuildConfig
 import com.hubery.byd.auto.R
-import com.hubery.byd.auto.manager.BluetoothKeyManager
-import com.hubery.byd.auto.manager.FloatNavBarManager
-import com.hubery.byd.auto.manager.NavBarCatalog
-import com.hubery.byd.auto.manager.NavBarConfigurationStore
-import com.hubery.byd.auto.manager.NavBarRecoveryManager
-import com.hubery.byd.auto.manager.NavBarZone
+import com.hubery.byd.auto.bridge.BridgeClient
+import com.hubery.byd.auto.manager.AccessibilityRecoveryManager
+import com.hubery.byd.auto.manager.KeyBindingManager
 import com.hubery.byd.auto.manager.RotationManager
 import com.hubery.byd.auto.manager.RuntimePermissionRequests
 import com.hubery.byd.auto.manager.SetupGuidePrefs
 import com.hubery.byd.auto.manager.SetupStatus
 import com.hubery.byd.auto.manager.SetupStatusChecker
+import com.hubery.byd.auto.sdk.BYDReflectUtil
 import com.hubery.byd.auto.service.BYDCoreService
-import com.hubery.byd.auto.service.BleDeviceService
 import com.hubery.byd.auto.service.NavBarAccessibilityService
 import com.hubery.byd.auto.util.FileLogger
 import com.hubery.byd.auto.util.VehicleSystemInfo
+import com.hubery.byd.auto.voice.FloatVoiceBallManager
 
 class MainActivity : BaseActivity() {
     private lateinit var coreStatus: TextView
     private lateinit var accStatus: TextView
-    private lateinit var bluetoothStatus: TextView
-    private lateinit var navStatus: TextView
-    private lateinit var navToggleSwitch: SwitchMaterial
+    private lateinit var bridgeStatus: TextView
     private lateinit var forceLandscapeSwitch: SwitchMaterial
-    private lateinit var mappingSummary: TextView
-    private lateinit var mappingBadgeButton: MaterialButton
-    private lateinit var bleSummary: TextView
-    private lateinit var navSummary: TextView
-    private lateinit var dockCapacity: TextView
-    private lateinit var dockLeftPreview: LinearLayout
-    private lateinit var dockCenterPreview: LinearLayout
-    private lateinit var dockRightPreview: LinearLayout
     private lateinit var hotkeyPreviewContainer: LinearLayout
     private lateinit var permSecureView: TextView
     private lateinit var permOverlayView: TextView
     private lateinit var permAccView: TextView
-    private lateinit var permBtView: TextView
-    private lateinit var immersiveStatusView: TextView
     private lateinit var dilinkInfoView: TextView
     private lateinit var versionView: TextView
     private lateinit var setupBanner: View
     private lateinit var setupBannerText: TextView
+    private var recoveryAttemptInProgress = false
+    private var lastAccRunning = false
+    private val bridgeStatusHandler = Handler(Looper.getMainLooper())
+    private val bridgeStatusTicker = object : Runnable {
+        override fun run() {
+            if (::accStatus.isInitialized &&
+                NavBarAccessibilityService.isRunning != lastAccRunning
+            ) {
+                refreshHomeState()
+            } else {
+                updateCoreStatus()
+                updateBridgeStatus()
+            }
+            bridgeStatusHandler.postDelayed(this, BRIDGE_STATUS_REFRESH_MS)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         FileLogger.init(this)
-        BluetoothKeyManager.init(this)
+        KeyBindingManager.init(this)
         startService(Intent(this, BYDCoreService::class.java))
-
         setContentView(R.layout.activity_main)
         CockpitNavRailHelper.bind(this, CockpitTab.HOME)
         bindViews()
         bindActions()
         refreshHomeState()
-        NavBarRecoveryManager.ensureNavBarShown(this)
+        // 用户打开应用时：确保悬浮球显示；若无障碍未运行则主动尝试修复并给出状态提示
+        window.decorView.postDelayed({
+            if (!isFinishing && !isDestroyed) {
+                FloatVoiceBallManager.ensureShown(this)
+                if (BYDReflectUtil.hasBydSdk() && !NavBarAccessibilityService.isRunning) {
+                    startAccessibilityRecovery(auto = true)
+                }
+            }
+        }, ACCESSIBILITY_AUTO_RECOVER_DELAY_MS)
         val autoShowGuide = maybeAutoShowSetupGuide()
         if (isBydCarEnvironment()) {
             // 车机环境下优先等待本地 ADB 完成静默授权，再检查是否仍有缺失权限需要弹窗兜底
@@ -89,34 +97,17 @@ class MainActivity : BaseActivity() {
             requestAllRuntimePermissions()
         }
         UpdatePromptController.scheduleStartupCheck(this)
-        window.decorView.postDelayed({
-            if (!isFinishing && ::bleSummary.isInitialized) {
-                refreshHomeState()
-            }
-        }, 1000L)
     }
 
     private fun bindViews() {
         coreStatus = findViewById(R.id.tv_core_status)
         accStatus = findViewById(R.id.tv_home_acc_status)
-        bluetoothStatus = findViewById(R.id.tv_bluetooth_status)
-        navStatus = findViewById(R.id.tv_nav_status)
-        navToggleSwitch = findViewById(R.id.switch_nav_bar_home)
+        bridgeStatus = findViewById(R.id.tv_bridge_status)
         forceLandscapeSwitch = findViewById(R.id.switch_home_force_landscape)
-        mappingSummary = findViewById(R.id.tv_home_mapping_summary)
-        mappingBadgeButton = findViewById(R.id.btn_home_mapping_badge_btn)
-        bleSummary = findViewById(R.id.tv_home_ble_summary)
-        navSummary = findViewById(R.id.tv_home_nav_summary)
-        dockCapacity = findViewById(R.id.tv_home_dock_capacity)
-        dockLeftPreview = findViewById(R.id.home_dock_preview_left)
-        dockCenterPreview = findViewById(R.id.home_dock_preview_center)
-        dockRightPreview = findViewById(R.id.home_dock_preview_right)
         hotkeyPreviewContainer = findViewById(R.id.home_hotkey_preview_container)
         permSecureView = findViewById(R.id.tv_home_perm_secure)
         permOverlayView = findViewById(R.id.tv_home_perm_overlay)
         permAccView = findViewById(R.id.tv_home_perm_acc)
-        permBtView = findViewById(R.id.tv_home_perm_bt)
-        immersiveStatusView = findViewById(R.id.tv_home_immersive_status)
         dilinkInfoView = findViewById(R.id.tv_home_dilink_info)
         versionView = findViewById(R.id.tv_home_version)
         setupBanner = findViewById(R.id.card_setup_banner)
@@ -128,27 +119,16 @@ class MainActivity : BaseActivity() {
             startActivity(Intent(this, SetupGuideActivity::class.java))
         }
         setupBanner.setOnClickListener { setupGuideAction() }
+        accStatus.setOnClickListener { onAccStatusClicked(setupGuideAction) }
         findViewById<MaterialButton>(R.id.btn_setup_banner).setOnClickListener {
             setupGuideAction()
         }
 
-        val bluetoothAction = {
-            startActivity(Intent(this, BleConfigActivity::class.java))
+        val keyBindingAction = {
+            startActivity(Intent(this, KeyConfigActivity::class.java))
         }
-        findViewById<View>(R.id.card_bluetooth).setOnClickListener { bluetoothAction() }
-        findViewById<MaterialButton>(R.id.btn_bluetooth_manage).setOnClickListener { bluetoothAction() }
-        mappingBadgeButton.setOnClickListener { bluetoothAction() }
-
-        val navLayoutAction = {
-            startActivity(Intent(this, NavBarLayoutActivity::class.java))
-        }
-        val navSettingsAction = {
-            startActivity(Intent(this, ImmersiveConfigActivity::class.java))
-        }
-        findViewById<View>(R.id.card_nav).setOnClickListener { navLayoutAction() }
-        findViewById<MaterialButton>(R.id.btn_home_nav_layout).setOnClickListener { navLayoutAction() }
-        findViewById<MaterialButton>(R.id.btn_nav_settings).setOnClickListener { navSettingsAction() }
-        findViewById<View>(R.id.row_home_immersive_status).setOnClickListener { navSettingsAction() }
+        // 整卡不再作为第二入口，只保留卡片内的主按钮，避免同一目标两个点击热区
+        findViewById<MaterialButton>(R.id.btn_key_binding_manage).setOnClickListener { keyBindingAction() }
 
         val carToolsAction = {
             startActivity(Intent(this, CarToolsActivity::class.java))
@@ -156,8 +136,102 @@ class MainActivity : BaseActivity() {
         findViewById<MaterialCardView>(R.id.card_home_permissions).setOnClickListener { carToolsAction() }
         findViewById<MaterialButton>(R.id.btn_home_car_tools).setOnClickListener { carToolsAction() }
 
+        findViewById<MaterialButton>(R.id.btn_home_vehicle_debug).setOnClickListener {
+            startActivity(Intent(this, VehicleControlDebugActivity::class.java))
+        }
+
         findViewById<MaterialButton>(R.id.btn_home_check_update).setOnClickListener {
             startActivity(Intent(this, UpdateActivity::class.java))
+        }
+
+        bridgeStatus.setOnClickListener {
+            when {
+                !BYDReflectUtil.hasBydSdk() ->
+                    Toast.makeText(this, "当前不是比亚迪车机环境，无需车控桥接", Toast.LENGTH_SHORT).show()
+                BridgeClient.currentState() == BridgeClient.State.READY &&
+                    BridgeClient.isSdkReady() != false ->
+                    Toast.makeText(this, "车控桥接已连接", Toast.LENGTH_SHORT).show()
+                BridgeClient.currentState() == BridgeClient.State.STARTING ->
+                    Toast.makeText(this, "车控桥接正在连接，请稍候", Toast.LENGTH_SHORT).show()
+                BridgeClient.currentState() == BridgeClient.State.READY ->
+                    Toast.makeText(this, "车控桥接异常：车机 SDK 不可用，请查看日志", Toast.LENGTH_SHORT).show()
+                else -> {
+                    BridgeClient.retryNow(this)
+                    Toast.makeText(this, "正在重试连接车控桥接", Toast.LENGTH_SHORT).show()
+                    updateBridgeStatus()
+                }
+            }
+        }
+    }
+
+    private fun onAccStatusClicked(openSetupGuide: () -> Unit) {
+        if (NavBarAccessibilityService.isRunning) {
+            FloatVoiceBallManager.ensureShown(this)
+            Toast.makeText(this, "无障碍服务已连接", Toast.LENGTH_SHORT).show()
+            return
+        }
+        if (recoveryAttemptInProgress) {
+            Toast.makeText(this, "正在修复无障碍服务，请稍候…", Toast.LENGTH_SHORT).show()
+            return
+        }
+        startAccessibilityRecovery(auto = false, openSetupGuideOnFailure = openSetupGuide)
+    }
+
+    private fun startAccessibilityRecovery(
+        auto: Boolean,
+        openSetupGuideOnFailure: (() -> Unit)? = null
+    ) {
+        if (recoveryAttemptInProgress) return
+        if (NavBarAccessibilityService.isRunning) return
+        recoveryAttemptInProgress = true
+        accStatus.text = "● 正在修复无障碍…"
+        accStatus.setBackgroundResource(R.drawable.bg_cockpit_pill_amber)
+        accStatus.setTextColor(Color.parseColor("#FFC66D"))
+        FileLogger.i(TAG, "Accessibility recovery triggered auto=$auto")
+        Toast.makeText(
+            this,
+            if (auto) "检测到无障碍服务未连接，正在尝试自动恢复…" else "正在尝试恢复无障碍服务…",
+            Toast.LENGTH_SHORT
+        ).show()
+
+        AccessibilityRecoveryManager.recoverAsync(
+            context = this,
+            forceToggle = true,
+            adbWaitMs = 3_000L
+        ) { outcome ->
+            recoveryAttemptInProgress = false
+            if (isFinishing || isDestroyed) return@recoverAsync
+            FloatVoiceBallManager.ensureShown(this)
+            refreshHomeState()
+            FileLogger.i(
+                TAG,
+                "Accessibility recovery finished action=${outcome.action}" +
+                    " adb=${outcome.adbConnected} running=${outcome.runningAfter}" +
+                    " hasService=${outcome.hasServiceAfter} enabled=${outcome.enabledAfter}"
+            )
+            if (outcome.success) {
+                Toast.makeText(this, "无障碍服务已恢复连接", Toast.LENGTH_SHORT).show()
+            } else {
+                val reason = when {
+                    !outcome.adbConnected -> "本地 ADB 未就绪，无法自动修复"
+                    !outcome.hasServiceAfter -> "无障碍服务未能写入系统设置"
+                    else -> "系统尚未重新绑定无障碍服务"
+                }
+                val tip = if (auto) {
+                    "无障碍服务未连接（$reason）；可点击顶部“无障碍”状态胶囊重试，或进入初始化向导手动开启"
+                } else {
+                    "无障碍服务自动修复未成功（$reason），已打开引导页"
+                }
+                Toast.makeText(this, tip, Toast.LENGTH_LONG).show()
+                if (!auto) {
+                    openSetupGuideOnFailure?.invoke()
+                } else {
+                    // 系统绑定可能略晚于 1.5s 轮询窗口，稍后再刷新一次状态胶囊
+                    bridgeStatusHandler.postDelayed({
+                        if (!isFinishing && !isDestroyed) refreshHomeState()
+                    }, 1_500L)
+                }
+            }
         }
     }
 
@@ -173,22 +247,6 @@ class MainActivity : BaseActivity() {
         FileLogger.i(TAG, "Core setup incomplete, opening setup guide")
         startActivity(Intent(this, SetupGuideActivity::class.java))
         return true
-    }
-
-    private fun toggleNavigationBar() {
-        val prefs = getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-        val currentlyEnabled = prefs.getBoolean("nav_bar_enabled", true)
-        val enable = !currentlyEnabled
-        prefs.edit().putBoolean("nav_bar_enabled", enable).apply()
-
-        if (enable) {
-            NavBarRecoveryManager.ensureNavBarShown(this)
-            Toast.makeText(this, "自定义导航栏已开启", Toast.LENGTH_SHORT).show()
-        } else {
-            FloatNavBarManager.hide()
-            Toast.makeText(this, "自定义导航栏已关闭", Toast.LENGTH_SHORT).show()
-        }
-        refreshHomeState()
     }
 
     private fun isBydCarEnvironment(): Boolean {
@@ -212,8 +270,6 @@ class MainActivity : BaseActivity() {
     ) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == REQ_PERMISSIONS) {
-            // BLE 服务可能早于权限对话框启动；再次 start 会触发其幂等重试。
-            startService(Intent(this, BleDeviceService::class.java))
             refreshHomeState()
         }
     }
@@ -222,15 +278,22 @@ class MainActivity : BaseActivity() {
         super.onResume()
         if (::coreStatus.isInitialized) {
             refreshHomeState()
+            FloatVoiceBallManager.ensureShown(this)
+            bridgeStatusHandler.removeCallbacks(bridgeStatusTicker)
+            bridgeStatusHandler.post(bridgeStatusTicker)
         }
     }
 
-    private fun refreshHomeState() {
-        coreStatus.text = getString(R.string.home_core_running)
-        CockpitNavRailHelper.refreshKeysBadge(this)
+    override fun onPause() {
+        bridgeStatusHandler.removeCallbacks(bridgeStatusTicker)
+        super.onPause()
+    }
 
+    private fun refreshHomeState() {
         val status = SetupStatusChecker.captureLocal(this)
         val accConnected = status.accessibilityReady
+        lastAccRunning = NavBarAccessibilityService.isRunning
+        updateCoreStatus()
         accStatus.text = if (NavBarAccessibilityService.isRunning) {
             "● 无障碍已连接"
         } else if (accConnected) {
@@ -244,47 +307,7 @@ class MainActivity : BaseActivity() {
         accStatus.setTextColor(
             Color.parseColor(if (NavBarAccessibilityService.isRunning) "#8FD0FF" else "#FFC66D")
         )
-
-        val bluetoothGranted = status.bluetoothLocation
-
-        bluetoothStatus.text = if (bluetoothGranted) {
-            getString(R.string.home_bluetooth_ready)
-        } else {
-            getString(R.string.home_permission_required)
-        }
-        val mappingCount = BluetoothKeyManager.getMappingCount()
-        val mappingText = getString(R.string.home_summary_mapping_value, mappingCount)
-        mappingSummary.text = mappingText
-        mappingBadgeButton.text = mappingText
-        bleSummary.text = if (BleDeviceService.isRunning) {
-            getString(R.string.home_summary_ble_running)
-        } else {
-            getString(R.string.home_summary_ble_starting)
-        }
-
-        val navEnabled = getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-            .getBoolean("nav_bar_enabled", true)
-        navStatus.text = when {
-            !navEnabled -> getString(R.string.home_nav_disabled)
-            NavBarAccessibilityService.isRunning && FloatNavBarManager.isShowing ->
-                getString(R.string.home_nav_running)
-            else -> getString(R.string.home_nav_enabled)
-        }
-        navSummary.text = when {
-            !navEnabled -> getString(R.string.home_summary_nav_disabled)
-            FloatNavBarManager.isShowing -> getString(R.string.home_summary_nav_running)
-            else -> getString(R.string.home_summary_nav_enabled)
-        }
-
-        navToggleSwitch.setOnCheckedChangeListener(null)
-        navToggleSwitch.isChecked = navEnabled
-        navToggleSwitch.setOnCheckedChangeListener { _, isChecked ->
-            if (isChecked != getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-                    .getBoolean("nav_bar_enabled", true)
-            ) {
-                toggleNavigationBar()
-            }
-        }
+        updateBridgeStatus()
 
         forceLandscapeSwitch.setOnCheckedChangeListener(null)
         forceLandscapeSwitch.isChecked = RotationManager.isForceLandscapeEnabled(this)
@@ -292,78 +315,102 @@ class MainActivity : BaseActivity() {
             RotationManager.setForceLandscapeEnabled(this, isChecked)
         }
 
-        renderDockPreview()
         renderHotkeyPreview()
         renderPermissionGrid(status)
         renderSetupBanner(status)
         renderSystemSummary()
     }
 
-    private fun renderDockPreview() {
-        val config = NavBarConfigurationStore.load(this)
-        val used = NavBarCatalog.widthUnits(config.allItems())
-        dockCapacity.text = "当前底栏布局 · 已用 $used / ${NavBarCatalog.MAX_WIDTH_UNITS} 格"
-
-        populatePreviewZone(dockLeftPreview, config.items(NavBarZone.LEFT), maxCount = 3)
-        populatePreviewZone(dockCenterPreview, config.items(NavBarZone.CENTER), maxCount = 3)
-        populatePreviewZone(dockRightPreview, config.items(NavBarZone.RIGHT), maxCount = 3)
+    private fun updateCoreStatus() {
+        if (!::coreStatus.isInitialized) return
+        if (BYDCoreService.isRunning) {
+            coreStatus.text = getString(R.string.home_core_running)
+            coreStatus.setBackgroundResource(R.drawable.bg_cockpit_pill_mint)
+            coreStatus.setTextColor(Color.parseColor("#7CEAC7"))
+        } else {
+            coreStatus.text = "● 核心服务未运行"
+            coreStatus.setBackgroundResource(R.drawable.bg_cockpit_pill_coral)
+            coreStatus.setTextColor(Color.parseColor("#FF8E97"))
+        }
     }
 
-    private fun populatePreviewZone(
-        container: LinearLayout,
-        itemIds: List<String>,
-        maxCount: Int
-    ) {
-        container.removeAllViews()
-        itemIds.take(maxCount).forEach { id ->
-            val def = NavBarCatalog.find(id) ?: return@forEach
-            val chip = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setBackgroundResource(R.drawable.bg_cockpit_inset_box)
-                setPadding(dp(6), 0, dp(6), 0)
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    dp(26)
-                ).apply {
-                    marginEnd = dp(4)
-                }
+    private fun updateBridgeStatus() {
+        if (!::bridgeStatus.isInitialized) return
+        val bydEnv = BYDReflectUtil.hasBydSdk()
+        val state = BridgeClient.currentState()
+        val text: String
+        val backgroundRes: Int
+        val textColor: Int
+        when {
+            state == BridgeClient.State.READY && BridgeClient.isSdkReady() == false -> {
+                text = "● 车控桥接异常"
+                backgroundRes = R.drawable.bg_cockpit_pill_coral
+                textColor = Color.parseColor("#FF8E97")
             }
-            val icon = ImageView(this).apply {
-                if (def.appPackageName != null) {
-                    try {
-                        setImageDrawable(packageManager.getApplicationIcon(def.appPackageName))
-                    } catch (_: Exception) {
-                        setImageResource(def.iconRes)
-                    }
-                } else {
-                    setImageResource(def.iconRes)
-                }
-                layoutParams = LinearLayout.LayoutParams(dp(13), dp(13))
+            state == BridgeClient.State.READY -> {
+                text = "● 车控桥接已连接"
+                backgroundRes = R.drawable.bg_cockpit_pill_mint
+                textColor = Color.parseColor("#7CEAC7")
             }
-            val label = TextView(this).apply {
-                text = NavBarCatalog.displayLabel(this@MainActivity, def)
-                setTextColor(Color.parseColor("#D7E5F5"))
-                textSize = 9.5f
-                maxLines = 1
-                ellipsize = TextUtils.TruncateAt.END
-                setPadding(dp(4), 0, 0, 0)
+            state == BridgeClient.State.STARTING -> {
+                text = "● 车控桥接连接中"
+                backgroundRes = R.drawable.bg_cockpit_pill_amber
+                textColor = Color.parseColor("#FFC66D")
             }
-            chip.addView(icon)
-            chip.addView(label)
-            container.addView(chip)
+            state == BridgeClient.State.UNAVAILABLE -> {
+                text = "● 车控桥接失败"
+                backgroundRes = R.drawable.bg_cockpit_pill_coral
+                textColor = Color.parseColor("#FF8E97")
+            }
+            bydEnv -> {
+                text = "○ 车控桥接未启动"
+                backgroundRes = R.drawable.bg_cockpit_pill_amber
+                textColor = Color.parseColor("#FFC66D")
+            }
+            else -> {
+                text = "○ 非比亚迪环境"
+                backgroundRes = R.drawable.bg_cockpit_pill_neutral
+                textColor = Color.parseColor("#9FB3C8")
+            }
         }
+        bridgeStatus.text = text
+        bridgeStatus.setBackgroundResource(backgroundRes)
+        bridgeStatus.setTextColor(textColor)
     }
 
     private fun renderHotkeyPreview() {
         hotkeyPreviewContainer.removeAllViews()
-        val mappings = BluetoothKeyManager.getMappings().toList().take(3)
-        if (mappings.isEmpty()) {
+        val groupedMappings = KeyBindingManager.getMappings().entries
+            .map { (keyString, commandId) ->
+                val segments = keyString.split("_")
+                val hasClickType = segments.size >= 3 &&
+                    segments.last().toIntOrNull() in 0..2 &&
+                    segments[segments.lastIndex - 1].toIntOrNull() != null
+                val clickType = if (hasClickType) segments.last().toIntOrNull() ?: 0 else 0
+                val keyCode = when {
+                    hasClickType -> segments[segments.lastIndex - 1]
+                    segments.size >= 2 -> segments.last()
+                    else -> keyString
+                }
+                val rawDevice = when {
+                    hasClickType -> segments.dropLast(2).joinToString("_")
+                    segments.size >= 2 -> segments.dropLast(1).joinToString("_")
+                    else -> getString(R.string.key_unknown_device)
+                }
+                PreviewBinding(rawDevice, keyCode, clickType, commandId)
+            }
+            .groupBy { it.device to it.keyCode }
+            .values
+            .map { bindings -> bindings.sortedBy { it.clickType } }
+            .sortedBy { it.first().device.lowercase() }
+            .take(3)
+
+        if (groupedMappings.isEmpty()) {
             val empty = TextView(this).apply {
                 text = "暂无已生效按键绑定，点击下方进入配置"
                 gravity = Gravity.CENTER
-                setTextColor(Color.parseColor("#667C94"))
-                textSize = 12f
+                setTextColor(Color.parseColor("#8494A8"))
+                textSize = 12.5f
                 setBackgroundResource(R.drawable.bg_cockpit_inset_box)
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
@@ -374,71 +421,74 @@ class MainActivity : BaseActivity() {
             return
         }
 
-        mappings.forEachIndexed { index, (keyString, commandId) ->
-            val segments = keyString.split("_")
-            val hasClickType = segments.size >= 3 &&
-                segments.last().toIntOrNull() in 0..2 &&
-                segments[segments.lastIndex - 1].toIntOrNull() != null
-            val clickType = if (hasClickType) segments.last().toIntOrNull() ?: 0 else 0
-            val keyCode = when {
-                hasClickType -> segments[segments.lastIndex - 1]
-                segments.size >= 2 -> segments.last()
-                else -> keyString
+        groupedMappings.forEachIndexed { index, bindings ->
+            val first = bindings.first()
+            val displayDevice = if (first.device == "simulate-keys") {
+                getString(R.string.key_mapping_direction_device)
+            } else {
+                first.device
             }
-            val rawDevice = when {
-                hasClickType -> segments.dropLast(2).joinToString("_")
-                segments.size >= 2 -> segments.dropLast(1).joinToString("_")
-                else -> getString(R.string.ble_unknown_device)
-            }
-            val clickLabel = when (clickType) {
-                1 -> "双击"
-                2 -> "长按"
-                else -> "单击"
-            }
-
             val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
+                orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER_VERTICAL
                 setBackgroundResource(R.drawable.bg_cockpit_inset_box)
-                setPadding(dp(11), 0, dp(11), 0)
+                setPadding(dp(11), dp(7), dp(11), dp(7))
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    dp(34)
+                    LinearLayout.LayoutParams.WRAP_CONTENT
                 ).apply {
                     if (index > 0) topMargin = dp(6)
                 }
             }
-            row.addView(TextView(this).apply {
-                text = "$rawDevice (Key $keyCode)"
-                setTextColor(Color.parseColor("#F4F8FD"))
-                textSize = 11.5f
+            val topRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            topRow.addView(TextView(this).apply {
+                text = "$displayDevice · Key ${first.keyCode}"
+                setTextColor(Color.parseColor("#F5F8FC"))
+                textSize = 12.5f
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
-                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                layoutParams = LinearLayout.LayoutParams(
+                    0,
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    1f
+                )
             })
-            row.addView(TextView(this).apply {
-                text = clickLabel
-                setTextColor(Color.parseColor("#8FD0FF"))
-                textSize = 10f
+            topRow.addView(TextView(this).apply {
+                text = bindings.joinToString("/") { clickTypeLabel(it.clickType) }
+                setTextColor(Color.parseColor("#B6C3D3"))
+                textSize = 11f
                 gravity = Gravity.CENTER
-                setBackgroundResource(R.drawable.bg_cockpit_pill_blue)
+                setBackgroundResource(R.drawable.bg_cockpit_pill_neutral)
                 setPadding(dp(8), dp(2), dp(8), dp(2))
             })
+            row.addView(topRow)
             row.addView(TextView(this).apply {
-                text = "→ 指令 #$commandId"
-                setTextColor(Color.parseColor("#7CEAC7"))
-                textSize = 11f
-                setPadding(dp(8), 0, 0, 0)
+                text = bindings.joinToString("  /  ") { binding ->
+                    "${clickTypeLabel(binding.clickType)} · " +
+                        KeyConfigActivity.actionLabelFor(binding.commandId)
+                }
+                setTextColor(Color.parseColor("#B6C3D3"))
+                textSize = 11.5f
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+                setPadding(0, dp(4), 0, 0)
             })
             hotkeyPreviewContainer.addView(row)
         }
+    }
+
+    private fun clickTypeLabel(clickType: Int): String = when (clickType) {
+        1 -> "双击"
+        else -> "单击"
     }
 
     private fun renderPermissionGrid(status: SetupStatus) {
         applyPermBadge(permSecureView, "系统设置", status.writeSecureSettings)
         applyPermBadge(permOverlayView, "悬浮窗", status.overlay)
         applyPermBadge(permAccView, "无障碍服务", status.accessibilityReady)
-        applyPermBadge(permBtView, "蓝牙定位", status.bluetoothLocation)
     }
 
     private fun renderSetupBanner(status: SetupStatus) {
@@ -448,8 +498,8 @@ class MainActivity : BaseActivity() {
         }
         setupBanner.visibility = View.VISIBLE
         val missing = status.missingCoreItems
-        setupBannerText.text =
-            "还有 ${missing.size} 项核心授权未完成：${missing.joinToString(" / ") { it.label }}"
+        // 具体缺哪几项在下方权限卡片已有逐项状态，这里只提示数量，避免同一屏重复列出。
+        setupBannerText.text = "还有 ${missing.size} 项核心授权未完成"
     }
 
     private fun applyPermBadge(view: TextView, label: String, ok: Boolean) {
@@ -462,26 +512,24 @@ class MainActivity : BaseActivity() {
         val dilink = snapshot.displayOrFallback(snapshot.dilinkVersion, "DiLink 车机")
         val slot = snapshot.activeSlotLabel()
         dilinkInfoView.text = "$dilink · $slot"
-        versionView.text = "v${BuildConfig.VERSION_NAME} (Code ${BuildConfig.VERSION_CODE})"
-
-        val policy = try {
-            Settings.Global.getString(contentResolver, "policy_control").orEmpty()
-        } catch (_: Exception) {
-            ""
-        }
-        immersiveStatusView.text = when {
-            policy.contains("=*") -> "已启用：所有应用全局沉浸隐藏"
-            policy.startsWith("immersive.navigation=") -> "已启用：按选定应用隐藏底栏"
-            else -> "未开启全局沉浸，点击配置"
-        }
+        versionView.text = "v${BuildConfig.VERSION_NAME} · ${BuildConfig.VERSION_CODE}"
     }
 
     private fun dp(value: Int): Int {
         return (value * resources.displayMetrics.density).toInt()
     }
 
+    private data class PreviewBinding(
+        val device: String,
+        val keyCode: String,
+        val clickType: Int,
+        val commandId: Int
+    )
+
     companion object {
         private const val TAG = "MainActivity"
         private const val REQ_PERMISSIONS = 1001
+        private const val BRIDGE_STATUS_REFRESH_MS = 1000L
+        private const val ACCESSIBILITY_AUTO_RECOVER_DELAY_MS = 900L
     }
 }

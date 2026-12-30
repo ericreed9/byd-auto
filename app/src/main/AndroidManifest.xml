@@ -11,17 +11,12 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
-    <uses-permission android:name="android.permission.BLUETOOTH" />
-    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.DEVICE_ACC" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
-    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
-    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
     <uses-permission android:name="android.permission.GET_TASKS" />
     <uses-permission android:name="android.permission.REAL_GET_TASKS" />
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
@@ -64,7 +59,6 @@
     <uses-permission android:name="android.permission.BYDAUTO_ENERGY_COMMON" />
     <uses-permission android:name="android.permission.BYDAUTO_GEARBOX_COMMON" />
     <uses-permission android:name="android.permission.BYDAUTO_LOCATION_COMMON" />
-    <uses-permission android:name="android.permission.BYDAUTO_PM2P5_COMMON" />
     <uses-permission android:name="android.permission.BYDAUTO_POWER_COMMON" />
     <uses-permission android:name="android.permission.BYDAUTO_RADIO_COMMON" />
     <uses-permission android:name="android.permission.BYDAUTO_REARVIEWMIRROR_COMMON" />
@@ -75,12 +69,11 @@
     <uses-permission android:name="android.permission.BYDAUTO_VEHICLEDATA_COMMON" />
     <uses-permission android:name="android.permission.BYDAUTO_YUN_COMMON" />
 
-    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
     <uses-feature android:name="android.hardware.type.automotive" android:required="false" />
 
     <application
         android:name=".DiagnosticApplication"
-        android:label="Hubery BYD Auto"
+        android:label="@string/app_name"
         android:icon="@drawable/ic_launcher"
         android:theme="@style/Theme.AppCompat.Light.DarkActionBar"
         android:allowBackup="false"
@@ -91,7 +84,6 @@
             android:name=".ui.MainActivity"
             android:exported="true"
             android:theme="@style/Theme.Hubery.Car"
-            android:screenOrientation="landscape"
             android:launchMode="singleTop">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -99,49 +91,37 @@
             </intent-filter>
         </activity>
 
-        <activity android:name=".ui.AcControlActivity" android:screenOrientation="landscape" />
+        <activity android:name=".ui.AcControlActivity" />
         <activity
             android:name=".ui.SetupGuideActivity"
             android:exported="false"
-            android:screenOrientation="landscape"
             android:theme="@style/Theme.Hubery.Car" />
-        <activity android:name=".ui.BodyworkActivity" android:screenOrientation="landscape" />
-        <activity android:name=".ui.HardwareTestActivity" android:screenOrientation="landscape" />
-        <activity android:name=".ui.RuleConfigActivity" android:screenOrientation="landscape" />
+        <activity android:name=".ui.BodyworkActivity" />
+        <activity android:name=".ui.HardwareTestActivity" />
         <activity
-            android:name=".ui.BleConfigActivity"
-            android:exported="true"
-            android:screenOrientation="landscape"
+            android:name=".ui.VehicleControlDebugActivity"
+            android:exported="false"
             android:theme="@style/Theme.Hubery.Car" />
-        <activity android:name=".ui.NavBarDebugActivity" android:exported="true" android:screenOrientation="landscape" />
+        <activity android:name=".ui.RuleConfigActivity" />
         <activity
-            android:name=".ui.ImmersiveConfigActivity"
-            android:screenOrientation="landscape"
+            android:name=".ui.KeyConfigActivity"
+            android:exported="false"
             android:theme="@style/Theme.Hubery.Car" />
         <activity
             android:name=".ui.CarToolsActivity"
             android:exported="false"
-            android:screenOrientation="landscape"
-            android:theme="@style/Theme.Hubery.Car" />
-        <activity
-            android:name=".ui.NavBarLayoutActivity"
-            android:exported="false"
-            android:screenOrientation="landscape"
             android:theme="@style/Theme.Hubery.Car" />
         <activity
             android:name=".ui.VoiceAssistantConfigActivity"
             android:exported="false"
-            android:screenOrientation="landscape"
             android:theme="@style/Theme.Hubery.Car" />
         <activity
             android:name=".ui.UpdateActivity"
             android:exported="false"
-            android:screenOrientation="landscape"
             android:theme="@style/Theme.Hubery.Car" />
-        <activity 
-            android:name=".ui.LockScreenActivity" 
+        <activity
+            android:name=".ui.LockScreenActivity"
             android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen"
-            android:screenOrientation="landscape"
             android:launchMode="singleInstance" />
 
         <service
@@ -156,11 +136,8 @@
                 android:resource="@xml/accessibility_service_config" />
         </service>
 
-        <service android:name=".service.FloatNavBarService" />
-        
-        <service android:name=".service.BYDCoreService" android:exported="true" android:foregroundServiceType="specialUse" />
-        <service android:name=".service.BYDGuardianService" android:exported="true" android:foregroundServiceType="specialUse" />
-        <service android:name=".service.BleDeviceService" />
+        <service android:name=".service.BYDCoreService" android:exported="false" android:foregroundServiceType="specialUse" android:stopWithTask="false" />
+        <service android:name=".service.BYDGuardianService" android:exported="false" android:foregroundServiceType="specialUse" android:stopWithTask="false" />
 
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -179,12 +156,9 @@
             <intent-filter android:priority="10001">
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
-                <action android:name="android.intent.action.ACTION_SHUTDOWN" />
-                <action android:name="android.intent.action.QUICKBOOT_POWEROFF" />
-                <action android:name="android.intent.action.USER_PRESENT" />
-                <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
-                <action android:name="android.net.wifi.STATE_CHANGE" />
-                <action android:name="android.intent.action.PACKAGE_RESTARTED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="com.hubery.byd.auto.action.RESTART_CORE" />
             </intent-filter>
         </receiver>
     </application>

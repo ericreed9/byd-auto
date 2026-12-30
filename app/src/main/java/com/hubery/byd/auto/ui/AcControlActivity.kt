@@ -6,6 +6,8 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import com.hubery.byd.auto.manager.AcPanelLogic
+import com.hubery.byd.auto.manager.WindDirectionPart
 import com.hubery.byd.auto.sdk.BYDAutoAcDevice
 import com.hubery.byd.auto.sdk.BYDEventListener
 import com.hubery.byd.auto.util.FileLogger
@@ -85,18 +87,9 @@ class AcControlActivity : BaseActivity() {
             FileLogger.d(TAG, "[AC_ACTION] $msg")
             Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
         }
-        addButton(layout, "吹面") {
-            val ret = ac?.setAcWindMode(1) ?: -999
-            val msg = "AC face => $ret"
-            FileLogger.d(TAG, "[AC_ACTION] $msg")
-            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
-        }
-        addButton(layout, "吹脚") {
-            val ret = ac?.setAcWindMode(3) ?: -999
-            val msg = "AC foot => $ret"
-            FileLogger.d(TAG, "[AC_ACTION] $msg")
-            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
-        }
+        addButton(layout, "吹面开关") { toggleWindSwitch(WindDirectionPart.FACE, "吹面") }
+        addButton(layout, "吹脚开关") { toggleWindSwitch(WindDirectionPart.FOOT, "吹脚") }
+        addButton(layout, "除霜出风开关") { toggleWindSwitch(WindDirectionPart.DEFROST, "除霜出风") }
         addButton(layout, "风量+1") {
             val level = ac?.getAcWindLevel() ?: 0
             val ret = ac?.setAcWindLevel(level + 1) ?: -999
@@ -105,6 +98,15 @@ class AcControlActivity : BaseActivity() {
             Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
         }
         addButton(layout, "刷新状态") { refreshStatus() }
+    }
+
+    private fun toggleWindSwitch(part: WindDirectionPart, label: String) {
+        val current = ac?.getAcWindMode() ?: -1
+        val next = AcPanelLogic.toggleFrontWindDirection(current, part)
+        val ret = ac?.setAcWindMode(next) ?: -999
+        val msg = "AC $label current=$current next=$next => $ret"
+        FileLogger.d(TAG, "[AC_ACTION] $msg")
+        Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
     }
 
     private fun updateAcStatus(statusText: String) {
@@ -121,7 +123,12 @@ class AcControlActivity : BaseActivity() {
         sb.append("AC状态: ").append(if (currAc.getAcStartState() == 1) "开" else "关").append("\n")
         sb.append("压缩机: ").append(currAc.getAcCompressorMode()).append("\n")
         sb.append("循环: ").append(if (currAc.getAcCycleMode() == 1) "内" else "外").append("\n")
-        sb.append("出风: ").append(currAc.getAcWindMode()).append("\n")
+        val mode = currAc.getAcWindMode()
+        val dirs = AcPanelLogic.decodeWindMode(mode)
+        sb.append("出风: ").append(mode)
+            .append("（吹面=").append(dirs.face)
+            .append(" 吹脚=").append(dirs.foot)
+            .append(" 除霜=").append(dirs.defrost).append("）\n")
         sb.append("风量: ").append(currAc.getAcWindLevel()).append("\n")
         sb.append("主驾温度: ").append(currAc.getTemprature(0)).append("\n")
         sb.append("副驾温度: ").append(currAc.getTemprature(1))

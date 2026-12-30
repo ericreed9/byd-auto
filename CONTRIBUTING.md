@@ -39,8 +39,8 @@ app/build/outputs/apk/community/debug/hubery-byd-auto-<versionName>-<versionCode
 1. 先开 Issue 描述问题或需求，避免重复工作。
 2. 保持改动聚焦，不要顺带重构无关代码。
 3. 至少运行 `.\gradlew.bat test` 和 `.\gradlew.bat assembleCommunityDebug`。
-4. 涉及车控、导航栏、ADB、BLE、升级、诊断的改动，请说明是否在真实车机上验证过。
-5. 新增/修改车控指令时，同步检查 `BluetoothKeyManager`、`BleDeviceService`、`BodyworkActionManager` 等相关入口。
+4. 涉及车控、导航栏、ADB、升级、诊断的改动，请说明是否在真实车机上验证过。
+5. 新增/修改车控指令时，同步检查 `KeyBindingManager`、`BodyworkActionManager` 等相关入口。
 
 ## 安全与合规
 

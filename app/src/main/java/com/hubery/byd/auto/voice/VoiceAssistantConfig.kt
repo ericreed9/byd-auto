@@ -25,12 +25,15 @@ data class VoiceAssistantConfig(
     val frontierUrl: String = DEFAULT_FRONTIER_URL,
     val useQuicTransport: Boolean = false,
     val showFloatingBall: Boolean = true,
+    val nativeVoiceKeyDoubao: Boolean = DEFAULT_NATIVE_VOICE_KEY_DOUBAO,
     val waveStyle: VoiceWaveStyle = VoiceWaveStyle.AURORA_RIBBON,
     val modelVersion: String = DEFAULT_MODEL_VERSION,
     val voiceId: String = DEFAULT_VOICE_ID,
     val enableVehicleTools: Boolean = true,
-    val allowDoorLockTool: Boolean = false,
-    val enableGreeting: Boolean = false,
+    val enableWebSearch: Boolean = DEFAULT_ENABLE_WEB_SEARCH,
+    val webSearchApiKey: String = "",
+    val webSearchType: String = DEFAULT_WEB_SEARCH_TYPE,
+    val enableGreeting: Boolean = true,
     val greetingText: String = DEFAULT_GREETING_TEXT,
     val idleTimeoutSeconds: Int = DEFAULT_IDLE_TIMEOUT_SECONDS,
     val customInstructions: String = ""
@@ -44,6 +47,20 @@ data class VoiceAssistantConfig(
         return if (trimmed.isNotEmpty()) trimmed else fallbackKey.trim()
     }
 
+    /**
+     * Dedicated Doubao Search API key. Priority: user-configured value in SharedPreferences,
+     * then build-time default from local.properties, then the speech API key as last resort.
+     * If the server rejects it, the engine automatically falls back to a session without
+     * built-in web search.
+     */
+    fun effectiveWebSearchApiKey(): String {
+        val dedicated = webSearchApiKey.trim()
+        if (dedicated.isNotEmpty()) return dedicated
+        val builtin = BuildConfig.WEB_SEARCH_DEFAULT_API_KEY.trim()
+        if (builtin.isNotEmpty()) return builtin
+        return effectiveApiKey()
+    }
+
     fun clampedIdleTimeoutSeconds(): Int = idleTimeoutSeconds.coerceIn(MIN_IDLE_TIMEOUT_SECONDS, MAX_IDLE_TIMEOUT_SECONDS)
 
     companion object {
@@ -54,7 +71,11 @@ data class VoiceAssistantConfig(
             "wss://frontier.voice.cn-beijing.volces.com/api/v3/duplex/realtime/dialogue"
         const val DEFAULT_MODEL_VERSION = "1.2.6.1"
         const val DEFAULT_VOICE_ID = "zh_female_vv_jupiter_bigtts"
-        const val DEFAULT_GREETING_TEXT = "你好，我在呢"
+        const val DEFAULT_GREETING_TEXT = "Hello"
+        const val LEGACY_GREETING_TEXT = "你好，我在呢"
+        const val DEFAULT_NATIVE_VOICE_KEY_DOUBAO = true
+        const val DEFAULT_ENABLE_WEB_SEARCH = true
+        const val DEFAULT_WEB_SEARCH_TYPE = "web_global_api"
         const val DEFAULT_IDLE_TIMEOUT_SECONDS = 60
         const val MIN_IDLE_TIMEOUT_SECONDS = 20
         const val MAX_IDLE_TIMEOUT_SECONDS = 300

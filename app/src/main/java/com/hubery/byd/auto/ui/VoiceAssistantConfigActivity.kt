@@ -39,8 +39,12 @@ class VoiceAssistantConfigActivity : BaseActivity() {
     private lateinit var btnToggleKeyVis: TextView
     private lateinit var spVoicePreset: Spinner
     private lateinit var etVoiceId: EditText
+    private lateinit var switchWebSearch: SwitchMaterial
+    private lateinit var etWebSearchKey: EditText
+    private lateinit var spWebSearchType: Spinner
     private lateinit var switchQuic: SwitchMaterial
     private lateinit var switchFloatingBall: SwitchMaterial
+    private lateinit var switchNativeVoiceKey: SwitchMaterial
     private lateinit var spWaveStyle: Spinner
     private lateinit var previewWaveView: VoiceWaveView
     private lateinit var etModel: EditText
@@ -48,7 +52,6 @@ class VoiceAssistantConfigActivity : BaseActivity() {
     private lateinit var etFrontierUrl: EditText
 
     private lateinit var switchTools: SwitchMaterial
-    private lateinit var switchDoorLock: SwitchMaterial
     private lateinit var switchGreeting: SwitchMaterial
     private lateinit var etGreeting: EditText
     private lateinit var spIdleTimeout: Spinner
@@ -61,6 +64,10 @@ class VoiceAssistantConfigActivity : BaseActivity() {
     private var keyVisible = false
     private var ignorePresetCallback = false
     private val idleTimeoutOptions = listOf(30, 60, 120, 180)
+    private val webSearchTypeOptions = listOf(
+        "web_global_api" to "豆包搜索 Global 版（web_global_api）",
+        "web_custom_api" to "豆包搜索 Custom 版（web_custom_api）"
+    )
 
     private val voiceStateListener = DoubaoVoiceEngineManager.StateListener { snapshot ->
         renderSessionDiag(snapshot)
@@ -100,8 +107,12 @@ class VoiceAssistantConfigActivity : BaseActivity() {
         btnToggleKeyVis = findViewById(R.id.btn_voice_toggle_key_vis)
         spVoicePreset = findViewById(R.id.sp_voice_preset)
         etVoiceId = findViewById(R.id.et_voice_id)
+        switchWebSearch = findViewById(R.id.switch_voice_web_search)
+        etWebSearchKey = findViewById(R.id.et_voice_web_search_key)
+        spWebSearchType = findViewById(R.id.sp_voice_web_search_type)
         switchQuic = findViewById(R.id.switch_voice_quic)
         switchFloatingBall = findViewById(R.id.switch_voice_floating_ball)
+        switchNativeVoiceKey = findViewById(R.id.switch_voice_native_key)
         spWaveStyle = findViewById(R.id.sp_voice_wave_style)
         previewWaveView = findViewById(R.id.preview_voice_wave)
         previewWaveView.setPreviewMode(true)
@@ -111,7 +122,6 @@ class VoiceAssistantConfigActivity : BaseActivity() {
         etFrontierUrl = findViewById(R.id.et_voice_frontier_url)
 
         switchTools = findViewById(R.id.switch_voice_tools)
-        switchDoorLock = findViewById(R.id.switch_voice_door_lock)
         switchGreeting = findViewById(R.id.switch_voice_greeting)
         etGreeting = findViewById(R.id.et_voice_greeting)
         spIdleTimeout = findViewById(R.id.sp_voice_idle_timeout)
@@ -122,13 +132,21 @@ class VoiceAssistantConfigActivity : BaseActivity() {
         btnTest = findViewById(R.id.btn_voice_cfg_test)
     }
 
+    private fun <T> darkSpinnerAdapter(items: List<T>): ArrayAdapter<T> {
+        return ArrayAdapter(this, R.layout.item_spinner_selected, items).apply {
+            setDropDownViewResource(R.layout.item_spinner_dropdown)
+        }
+    }
+
     private fun setupSpinners() {
+        spVoicePreset.setPopupBackgroundDrawable(resources.getDrawable(R.drawable.bg_cockpit_popup, theme))
+        spIdleTimeout.setPopupBackgroundDrawable(resources.getDrawable(R.drawable.bg_cockpit_popup, theme))
+        spWaveStyle.setPopupBackgroundDrawable(resources.getDrawable(R.drawable.bg_cockpit_popup, theme))
+        spWebSearchType.setPopupBackgroundDrawable(resources.getDrawable(R.drawable.bg_cockpit_popup, theme))
+        spWebSearchType.adapter = darkSpinnerAdapter(webSearchTypeOptions.map { it.second })
+
         val presetLabels = VoiceAssistantConfig.VOICE_PRESETS.map { it.label } + "自定义音色"
-        spVoicePreset.adapter = ArrayAdapter(
-            this,
-            android.R.layout.simple_spinner_dropdown_item,
-            presetLabels
-        )
+        spVoicePreset.adapter = darkSpinnerAdapter(presetLabels)
         spVoicePreset.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
                 if (ignorePresetCallback) return
@@ -140,18 +158,10 @@ class VoiceAssistantConfigActivity : BaseActivity() {
         }
 
         val timeoutLabels = idleTimeoutOptions.map { "${it} 秒" }
-        spIdleTimeout.adapter = ArrayAdapter(
-            this,
-            android.R.layout.simple_spinner_dropdown_item,
-            timeoutLabels
-        )
+        spIdleTimeout.adapter = darkSpinnerAdapter(timeoutLabels)
 
         val styleLabels = VoiceWaveStyle.entries.map { it.label }
-        spWaveStyle.adapter = ArrayAdapter(
-            this,
-            android.R.layout.simple_spinner_dropdown_item,
-            styleLabels
-        )
+        spWaveStyle.adapter = darkSpinnerAdapter(styleLabels)
         spWaveStyle.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
                 val style = VoiceWaveStyle.entries.getOrElse(position) { VoiceWaveStyle.AURORA_RIBBON }
@@ -165,6 +175,10 @@ class VoiceAssistantConfigActivity : BaseActivity() {
     private fun loadConfigToUi(config: VoiceAssistantConfig) {
         etApiKey.setText(config.apiKey)
         etVoiceId.setText(config.voiceId)
+        switchWebSearch.isChecked = config.enableWebSearch
+        etWebSearchKey.setText(config.webSearchApiKey)
+        val typeIndex = webSearchTypeOptions.indexOfFirst { it.first == config.webSearchType.trim() }
+        spWebSearchType.setSelection(if (typeIndex >= 0) typeIndex else 0)
         ignorePresetCallback = true
         val presetIndex = VoiceAssistantConfig.VOICE_PRESETS.indexOfFirst { it.id == config.voiceId }
         spVoicePreset.setSelection(
@@ -174,6 +188,7 @@ class VoiceAssistantConfigActivity : BaseActivity() {
 
         switchQuic.isChecked = config.useQuicTransport
         switchFloatingBall.isChecked = config.showFloatingBall
+        switchNativeVoiceKey.isChecked = config.nativeVoiceKeyDoubao
         spWaveStyle.setSelection(config.waveStyle.ordinal)
         previewWaveView.setWaveStyle(config.waveStyle)
         etModel.setText(config.modelVersion)
@@ -181,7 +196,6 @@ class VoiceAssistantConfigActivity : BaseActivity() {
         etFrontierUrl.setText(config.frontierUrl)
 
         switchTools.isChecked = config.enableVehicleTools
-        switchDoorLock.isChecked = config.allowDoorLockTool
         switchGreeting.isChecked = config.enableGreeting
         etGreeting.setText(config.greetingText)
         val timeoutIndex = idleTimeoutOptions.indexOf(config.idleTimeoutSeconds).let {
@@ -195,6 +209,9 @@ class VoiceAssistantConfigActivity : BaseActivity() {
         val timeout = idleTimeoutOptions.getOrElse(spIdleTimeout.selectedItemPosition) {
             VoiceAssistantConfig.DEFAULT_IDLE_TIMEOUT_SECONDS
         }
+        val webSearchType = webSearchTypeOptions.getOrElse(spWebSearchType.selectedItemPosition) {
+            webSearchTypeOptions[0]
+        }.first
         return VoiceAssistantConfig(
             apiKey = etApiKey.text.toString().trim(),
             dialogAddress = etAddress.text.toString().trim().ifEmpty { VoiceAssistantConfig.DEFAULT_DIALOG_ADDRESS },
@@ -202,13 +219,16 @@ class VoiceAssistantConfigActivity : BaseActivity() {
             frontierUrl = etFrontierUrl.text.toString().trim().ifEmpty { VoiceAssistantConfig.DEFAULT_FRONTIER_URL },
             useQuicTransport = switchQuic.isChecked,
             showFloatingBall = switchFloatingBall.isChecked,
+            nativeVoiceKeyDoubao = switchNativeVoiceKey.isChecked,
             waveStyle = VoiceWaveStyle.entries.getOrElse(spWaveStyle.selectedItemPosition) {
                 VoiceWaveStyle.AURORA_RIBBON
             },
             modelVersion = etModel.text.toString().trim().ifEmpty { VoiceAssistantConfig.DEFAULT_MODEL_VERSION },
             voiceId = etVoiceId.text.toString().trim().ifEmpty { VoiceAssistantConfig.DEFAULT_VOICE_ID },
             enableVehicleTools = switchTools.isChecked,
-            allowDoorLockTool = switchDoorLock.isChecked,
+            enableWebSearch = switchWebSearch.isChecked,
+            webSearchApiKey = etWebSearchKey.text.toString().trim(),
+            webSearchType = webSearchType,
             enableGreeting = switchGreeting.isChecked,
             greetingText = etGreeting.text.toString().trim().ifEmpty { VoiceAssistantConfig.DEFAULT_GREETING_TEXT },
             idleTimeoutSeconds = timeout,
@@ -248,6 +268,9 @@ class VoiceAssistantConfigActivity : BaseActivity() {
             FloatVoiceBallManager.setEnabled(this, cfg.showFloatingBall)
             FloatVoiceAssistantManager.applyWaveStyle(cfg.waveStyle)
             Toast.makeText(this, R.string.voice_cfg_saved, Toast.LENGTH_SHORT).show()
+            if (cfg.nativeVoiceKeyDoubao && !com.hubery.byd.auto.service.NavBarAccessibilityService.isRunning) {
+                Toast.makeText(this, "方向盘语音键接管需启用无障碍服务", Toast.LENGTH_LONG).show()
+            }
             refreshStatuses()
         }
 
@@ -256,6 +279,9 @@ class VoiceAssistantConfigActivity : BaseActivity() {
             VoiceAssistantConfigStore.save(this, cfg)
             FloatVoiceBallManager.setEnabled(this, cfg.showFloatingBall)
             FloatVoiceAssistantManager.applyWaveStyle(cfg.waveStyle)
+            if (cfg.nativeVoiceKeyDoubao && !com.hubery.byd.auto.service.NavBarAccessibilityService.isRunning) {
+                Toast.makeText(this, "方向盘语音键接管需启用无障碍服务", Toast.LENGTH_LONG).show()
+            }
             if (cfg.effectiveApiKey().isEmpty()) {
                 Toast.makeText(this, R.string.voice_cfg_need_key_toast, Toast.LENGTH_SHORT).show()
                 return@setOnClickListener

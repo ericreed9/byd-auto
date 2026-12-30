@@ -1,11 +1,7 @@
 package com.hubery.byd.auto.manager
 
 import com.hubery.byd.auto.sdk.BYDAutoAcDevice
-import com.hubery.byd.auto.sdk.BYDAutoPM2p5Device
-import com.hubery.byd.auto.sdk.BYDAutoSettingDevice
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AcPanelLogicTest {
@@ -45,28 +41,6 @@ class AcPanelLogicTest {
     }
 
     @Test
-    fun `toggleRearWindDirection supports face foot combination and ignores defrost`() {
-        assertEquals(
-            BYDAutoAcDevice.AC_WINDMODE_FACEFOOT,
-            AcPanelLogic.toggleRearWindDirection(BYDAutoAcDevice.AC_WINDMODE_FACE, WindDirectionPart.FOOT)
-        )
-        assertEquals(
-            BYDAutoAcDevice.AC_WINDMODE_FOOT,
-            AcPanelLogic.toggleRearWindDirection(BYDAutoAcDevice.AC_WINDMODE_FACEFOOT, WindDirectionPart.FACE)
-        )
-        // Refuses turning off last direction
-        assertEquals(
-            BYDAutoAcDevice.AC_WINDMODE_FOOT,
-            AcPanelLogic.toggleRearWindDirection(BYDAutoAcDevice.AC_WINDMODE_FOOT, WindDirectionPart.FOOT)
-        )
-        // Defrost ignored on rear
-        assertEquals(
-            BYDAutoAcDevice.AC_WINDMODE_FACE,
-            AcPanelLogic.toggleRearWindDirection(BYDAutoAcDevice.AC_WINDMODE_FACE, WindDirectionPart.DEFROST)
-        )
-    }
-
-    @Test
     fun `temperature clamping stepping and formatting`() {
         assertEquals(17, AcPanelLogic.clampTemp(10))
         assertEquals(33, AcPanelLogic.clampTemp(40))
@@ -90,54 +64,12 @@ class AcPanelLogicTest {
     }
 
     @Test
-    fun `pm25 quality text and color handle sdk level and fallback`() {
-        assertEquals("优", AcPanelLogic.pm25QualityText(BYDAutoPM2p5Device.LEVEL_EXCELLENT, 120))
-        assertEquals("良", AcPanelLogic.pm25QualityText(BYDAutoPM2p5Device.LEVEL_GOOD, 0))
-        assertEquals("重度", AcPanelLogic.pm25QualityText(BYDAutoPM2p5Device.LEVEL_HEAVY, 0))
-        assertEquals("优", AcPanelLogic.pm25QualityText(0, 21))
-        assertEquals("良", AcPanelLogic.pm25QualityText(-1, 60))
-        assertEquals("--", AcPanelLogic.pm25QualityText(-1, -1))
-        assertEquals(0xFF34D399.toInt(), AcPanelLogic.pm25QualityColor(1, 20))
-        assertEquals(0xFF90A4B8.toInt(), AcPanelLogic.pm25QualityColor(-1, -1))
-    }
-
-    @Test
-    fun `resolveRearMaxWindLevel maps sdk max flag`() {
-        assertEquals(4, AcPanelLogic.resolveRearMaxWindLevel(BYDAutoAcDevice.REAR_AC_MAX_WINDLEVEL_4))
-        assertEquals(7, AcPanelLogic.resolveRearMaxWindLevel(BYDAutoAcDevice.REAR_AC_MAX_WINDLEVEL_7))
-        assertEquals(7, AcPanelLogic.resolveRearMaxWindLevel(-1))
-    }
-
-    @Test
-    fun `massage level and mode helpers coordinate transitions`() {
-        assertEquals(
-            BYDAutoSettingDevice.MASSAGE_MODE_CLOSE to BYDAutoSettingDevice.MASSAGE_LEVEL_OFF,
-            AcPanelLogic.nextMassageOnLevelClick(BYDAutoSettingDevice.MASSAGE_MODE_PULSE, 0)
-        )
-        assertEquals(
-            BYDAutoSettingDevice.MASSAGE_MODE_WAVE to BYDAutoSettingDevice.MASSAGE_LEVEL_2,
-            AcPanelLogic.nextMassageOnLevelClick(BYDAutoSettingDevice.MASSAGE_MODE_CLOSE, 2)
-        )
-        assertEquals(
-            BYDAutoSettingDevice.MASSAGE_MODE_SHOULDER to BYDAutoSettingDevice.MASSAGE_LEVEL_3,
-            AcPanelLogic.nextMassageOnLevelClick(BYDAutoSettingDevice.MASSAGE_MODE_SHOULDER, 3)
-        )
-        assertEquals(
-            BYDAutoSettingDevice.MASSAGE_MODE_WAIST to BYDAutoSettingDevice.MASSAGE_LEVEL_1,
-            AcPanelLogic.nextMassageOnModeClick(0, BYDAutoSettingDevice.MASSAGE_MODE_WAIST)
-        )
-        assertEquals(
-            BYDAutoSettingDevice.MASSAGE_MODE_STRETCH to BYDAutoSettingDevice.MASSAGE_LEVEL_3,
-            AcPanelLogic.nextMassageOnModeClick(3, BYDAutoSettingDevice.MASSAGE_MODE_STRETCH)
-        )
-    }
-
-    @Test
-    fun `shouldAcceptSeatHeatReadback guards against constant 1 readback`() {
-        assertTrue(AcPanelLogic.shouldAcceptSeatHeatReadback(-1, BYDAutoSettingDevice.SEAT_STATE_OFF))
-        assertFalse(AcPanelLogic.shouldAcceptSeatHeatReadback(BYDAutoSettingDevice.SEAT_STATE_HIGH, BYDAutoSettingDevice.SEAT_STATE_OFF))
-        assertTrue(AcPanelLogic.shouldAcceptSeatHeatReadback(BYDAutoSettingDevice.SEAT_STATE_OFF, BYDAutoSettingDevice.SEAT_STATE_LOW))
-        assertFalse(AcPanelLogic.shouldAcceptSeatHeatReadback(-1, -1))
+    fun `front wind level is clamped to 1 through 7`() {
+        assertEquals(1, AcPanelLogic.clampWindLevel(0))
+        assertEquals(1, AcPanelLogic.clampWindLevel(-3))
+        assertEquals(4, AcPanelLogic.clampWindLevel(4))
+        assertEquals(7, AcPanelLogic.clampWindLevel(7))
+        assertEquals(7, AcPanelLogic.clampWindLevel(9))
     }
 
     @Test

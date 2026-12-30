@@ -4,9 +4,6 @@
     android:id="@+id/card_binding_root"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:clickable="true"
-    android:focusable="true"
-    android:foreground="?attr/selectableItemBackground"
     app:cardBackgroundColor="@color/cockpit_bg_card"
     app:cardCornerRadius="16dp"
     app:cardElevation="0dp"
@@ -68,27 +65,27 @@
                     android:ellipsize="end"
                     android:maxLines="1"
                     android:textColor="@color/cockpit_text_muted"
-                    android:textSize="11sp" />
+                    android:textSize="11.5sp" />
             </LinearLayout>
 
             <TextView
                 android:id="@+id/tv_binding_item_trigger"
                 android:layout_width="wrap_content"
-                android:layout_height="26dp"
+                android:layout_height="28dp"
                 android:background="@drawable/bg_cockpit_pill_blue"
                 android:gravity="center"
                 android:minWidth="48dp"
                 android:paddingStart="10dp"
                 android:paddingEnd="10dp"
                 android:textColor="@color/cockpit_blue_text"
-                android:textSize="11sp"
+                android:textSize="11.5sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
         <!-- Mid Category & Status Row -->
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="32dp"
+            android:layout_height="34dp"
             android:layout_marginTop="10dp"
             android:background="@drawable/bg_cockpit_inset_box"
             android:gravity="center_vertical"
@@ -104,7 +101,7 @@
                 android:ellipsize="end"
                 android:maxLines="1"
                 android:textColor="@color/cockpit_text_secondary"
-                android:textSize="11sp" />
+                android:textSize="11.5sp" />
 
             <View
                 android:layout_width="6dp"
@@ -117,7 +114,7 @@
                 android:layout_marginStart="6dp"
                 android:text="后台拦截已生效"
                 android:textColor="@color/cockpit_mint_text"
-                android:textSize="10.5sp"
+                android:textSize="11sp"
                 android:textStyle="bold" />
         </LinearLayout>
 
@@ -132,7 +129,7 @@
             <TextView
                 android:id="@+id/tv_binding_item_action"
                 android:layout_width="0dp"
-                android:layout_height="34dp"
+                android:layout_height="40dp"
                 android:layout_marginEnd="8dp"
                 android:layout_weight="1"
                 android:background="@drawable/bg_mapping_action"
@@ -142,31 +139,33 @@
                 android:paddingStart="11dp"
                 android:paddingEnd="11dp"
                 android:textColor="#CBE7FF"
-                android:textSize="12sp"
+                android:textSize="12.5sp"
                 android:textStyle="bold" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_binding_item_edit"
                 style="@style/Widget.Hubery.Button.Secondary"
                 android:layout_width="wrap_content"
-                android:layout_height="34dp"
-                android:minWidth="56dp"
-                android:paddingStart="10dp"
-                android:paddingEnd="10dp"
-                android:text="@string/ble_mapping_edit"
-                android:textSize="11.5sp" />
+                android:layout_height="40dp"
+                android:minWidth="52dp"
+                android:minHeight="0dp"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:text="@string/key_mapping_edit"
+                android:textSize="12sp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btn_binding_item_delete"
                 style="@style/Widget.Hubery.Button.Coral"
                 android:layout_width="wrap_content"
-                android:layout_height="34dp"
+                android:layout_height="38dp"
                 android:layout_marginStart="6dp"
-                android:minWidth="56dp"
-                android:paddingStart="10dp"
-                android:paddingEnd="10dp"
-                android:text="@string/ble_mapping_delete"
-                android:textSize="11.5sp" />
+                android:minWidth="52dp"
+                android:minHeight="0dp"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:text="@string/key_mapping_delete"
+                android:textSize="12sp" />
         </LinearLayout>
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

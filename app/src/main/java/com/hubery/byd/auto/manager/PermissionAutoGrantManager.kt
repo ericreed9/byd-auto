@@ -26,11 +26,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 object PermissionAutoGrantManager {
     private const val TAG = "PermissionAutoGrantManager"
-    private const val ACCESSIBILITY_SERVICE_LONG =
-        "com.hubery.byd.auto/com.hubery.byd.auto.service.NavBarAccessibilityService"
-    private const val ACCESSIBILITY_SERVICE_SHORT =
-        "com.hubery.byd.auto/.service.NavBarAccessibilityService"
-    private const val PACKAGE_NAME = "com.hubery.byd.auto"
+    private const val ACCESSIBILITY_SERVICE_LONG = AccessibilityRecoveryPolicy.SERVICE_LONG
+    private const val PACKAGE_NAME = AccessibilityRecoveryPolicy.PACKAGE_NAME
     private const val DEFAULT_ADB_WAIT_ATTEMPTS = 30
     private const val ADB_WAIT_INTERVAL_MS = 1_000L
 
@@ -156,51 +153,37 @@ object PermissionAutoGrantManager {
                         appContext.contentResolver,
                         "enabled_accessibility_services"
                     ) ?: ""
-                    var serviceInSettingsStatus = currentServices.contains(ACCESSIBILITY_SERVICE_LONG) ||
-                        currentServices.contains(ACCESSIBILITY_SERVICE_SHORT)
+                    var serviceInSettingsStatus = AccessibilityRecoveryPolicy.containsService(currentServices)
 
                     if (forceToggle) {
                         FileLogger.i(TAG, "Force toggle requested, cleaning our service from settings first")
-                        val cleanServices = currentServices
-                            .replace(ACCESSIBILITY_SERVICE_LONG, "")
-                            .replace(ACCESSIBILITY_SERVICE_SHORT, "")
-                            .replace("::", ":").trim(':')
-                        val cleanCommand = if (cleanServices.isEmpty()) {
-                            "settings delete secure enabled_accessibility_services"
-                        } else {
-                            "settings put secure enabled_accessibility_services $cleanServices"
-                        }
+                        val cleanServices = AccessibilityRecoveryPolicy.removeService(currentServices)
+                        val cleanCommand = AccessibilityRecoveryPolicy.commandPutServices(cleanServices)
                         failedCommands += runCommand(adbCmd, cleanCommand, "force-toggle clean")
                         Thread.sleep(500)
                         currentServices = Settings.Secure.getString(
                             appContext.contentResolver,
                             "enabled_accessibility_services"
                         ) ?: ""
-                        serviceInSettingsStatus = currentServices.contains(ACCESSIBILITY_SERVICE_LONG) ||
-                            currentServices.contains(ACCESSIBILITY_SERVICE_SHORT)
+                        serviceInSettingsStatus = AccessibilityRecoveryPolicy.containsService(currentServices)
                     }
 
                     if (!serviceInSettingsStatus) {
-                        val servicesToSet = if (currentServices.isBlank()) {
-                            ACCESSIBILITY_SERVICE_LONG
-                        } else {
-                            "$currentServices:$ACCESSIBILITY_SERVICE_LONG"
-                        }
-
+                        val servicesToSet = AccessibilityRecoveryPolicy.appendService(currentServices)
                         failedCommands += runCommand(
                             adbCmd,
-                            "settings put secure enabled_accessibility_services $servicesToSet",
+                            AccessibilityRecoveryPolicy.commandPutServices(servicesToSet),
                             "accessibility add"
                         )
                         failedCommands += runCommand(
                             adbCmd,
-                            "settings put secure accessibility_enabled 0",
+                            AccessibilityRecoveryPolicy.commandDisableAccessibility(),
                             "accessibility disable"
                         )
                         Thread.sleep(200)
                         failedCommands += runCommand(
                             adbCmd,
-                            "settings put secure accessibility_enabled 1",
+                            AccessibilityRecoveryPolicy.commandEnableAccessibility(),
                             "accessibility enable"
                         )
                         FileLogger.i(TAG, "Service added/re-added to settings")
@@ -208,13 +191,13 @@ object PermissionAutoGrantManager {
                         // 已在设置里且不需要 forceToggle，确保 accessibility_enabled=1 即可
                         failedCommands += runCommand(
                             adbCmd,
-                            "settings put secure accessibility_enabled 0",
+                            AccessibilityRecoveryPolicy.commandDisableAccessibility(),
                             "accessibility disable"
                         )
                         Thread.sleep(200)
                         failedCommands += runCommand(
                             adbCmd,
-                            "settings put secure accessibility_enabled 1",
+                            AccessibilityRecoveryPolicy.commandEnableAccessibility(),
                             "accessibility enable"
                         )
                         FileLogger.i(TAG, "Service already in settings, ensured accessibility_enabled=1")
@@ -307,8 +290,7 @@ object PermissionAutoGrantManager {
                 context.contentResolver,
                 Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
             ) ?: return false
-            services.contains(ACCESSIBILITY_SERVICE_LONG) ||
-                services.contains(ACCESSIBILITY_SERVICE_SHORT)
+            AccessibilityRecoveryPolicy.containsService(services)
         } catch (e: Exception) {
             false
         }

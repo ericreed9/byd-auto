@@ -1,8 +1,6 @@
 package com.hubery.byd.auto.manager
 
 import com.hubery.byd.auto.sdk.BYDAutoAcDevice
-import com.hubery.byd.auto.sdk.BYDAutoPM2p5Device
-import com.hubery.byd.auto.sdk.BYDAutoSettingDevice
 
 enum class WindDirectionPart {
     FACE,
@@ -125,35 +123,6 @@ object AcPanelLogic {
         return encodeWindMode(next)
     }
 
-    /**
-     * 切换后排出风方向（仅支持吹面 / 吹脚 / 吹面吹脚）；不允许全关。
-     */
-    fun toggleRearWindDirection(currentMode: Int, part: WindDirectionPart): Int {
-        if (part == WindDirectionPart.DEFROST) {
-            return if (currentMode in BYDAutoAcDevice.AC_WINDMODE_FACE..BYDAutoAcDevice.AC_WINDMODE_FOOT) {
-                currentMode
-            } else {
-                BYDAutoAcDevice.AC_WINDMODE_FACE
-            }
-        }
-        val decoded = decodeWindMode(currentMode)
-        val face = decoded.face
-        val foot = decoded.foot
-        if (!face && !foot) {
-            return if (part == WindDirectionPart.FOOT) {
-                BYDAutoAcDevice.AC_WINDMODE_FOOT
-            } else {
-                BYDAutoAcDevice.AC_WINDMODE_FACE
-            }
-        }
-        val nextFace = if (part == WindDirectionPart.FACE) !face else face
-        val nextFoot = if (part == WindDirectionPart.FOOT) !foot else foot
-        if (!nextFace && !nextFoot) {
-            return encodeWindMode(WindDirections(face = face, foot = foot, defrost = false))
-        }
-        return encodeWindMode(WindDirections(face = nextFace, foot = nextFoot, defrost = false))
-    }
-
     fun clampTemp(temp: Int): Int =
         temp.coerceIn(BYDAutoAcDevice.TEMP_MIN_C, BYDAutoAcDevice.TEMP_MAX_C)
 
@@ -184,91 +153,5 @@ object AcPanelLogic {
         }
     }
 
-    fun pm25QualityText(sdkLevel: Int, value: Int): String {
-        return when (sdkLevel) {
-            BYDAutoPM2p5Device.LEVEL_EXCELLENT -> "优"
-            BYDAutoPM2p5Device.LEVEL_GOOD -> "良"
-            BYDAutoPM2p5Device.LEVEL_LOW_GRADE -> "轻度"
-            BYDAutoPM2p5Device.LEVEL_MIDDLE -> "中度"
-            BYDAutoPM2p5Device.LEVEL_HEAVY -> "重度"
-            BYDAutoPM2p5Device.LEVEL_SERIOUS -> "严重"
-            else -> {
-                if (value < 0) "--"
-                else when {
-                    value <= 35 -> "优"
-                    value <= 75 -> "良"
-                    value <= 115 -> "轻度"
-                    value <= 150 -> "中度"
-                    value <= 250 -> "重度"
-                    else -> "严重"
-                }
-            }
-        }
-    }
-
-    fun pm25QualityColor(sdkLevel: Int, value: Int): Int {
-        val effective = if (sdkLevel in 1..6) sdkLevel else when {
-            value < 0 -> 0
-            value <= 35 -> BYDAutoPM2p5Device.LEVEL_EXCELLENT
-            value <= 75 -> BYDAutoPM2p5Device.LEVEL_GOOD
-            value <= 115 -> BYDAutoPM2p5Device.LEVEL_LOW_GRADE
-            value <= 150 -> BYDAutoPM2p5Device.LEVEL_MIDDLE
-            value <= 250 -> BYDAutoPM2p5Device.LEVEL_HEAVY
-            else -> BYDAutoPM2p5Device.LEVEL_SERIOUS
-        }
-        return when (effective) {
-            BYDAutoPM2p5Device.LEVEL_EXCELLENT -> 0xFF34D399.toInt()
-            BYDAutoPM2p5Device.LEVEL_GOOD -> 0xFF38BDF8.toInt()
-            BYDAutoPM2p5Device.LEVEL_LOW_GRADE -> 0xFFFBBF24.toInt()
-            BYDAutoPM2p5Device.LEVEL_MIDDLE -> 0xFFFB923C.toInt()
-            BYDAutoPM2p5Device.LEVEL_HEAVY, BYDAutoPM2p5Device.LEVEL_SERIOUS -> 0xFFF87171.toInt()
-            else -> 0xFF90A4B8.toInt()
-        }
-    }
-
-    fun resolveRearMaxWindLevel(sdkMaxFlag: Int): Int =
-        if (sdkMaxFlag == BYDAutoAcDevice.REAR_AC_MAX_WINDLEVEL_4) 4 else 7
-
-    /**
-     * 点击按摩强度档位（0=OFF, 1..3）时返回目标 `(mode, level)`。
-     * 若开启档位但当前模式未激活/关闭，则自动默认进入波浪模式。
-     */
-    fun nextMassageOnLevelClick(currentMode: Int, targetLevel: Int): Pair<Int, Int> {
-        if (targetLevel <= BYDAutoSettingDevice.MASSAGE_LEVEL_OFF) {
-            return BYDAutoSettingDevice.MASSAGE_MODE_CLOSE to BYDAutoSettingDevice.MASSAGE_LEVEL_OFF
-        }
-        val clampedLevel = targetLevel.coerceIn(
-            BYDAutoSettingDevice.MASSAGE_LEVEL_1,
-            BYDAutoSettingDevice.MASSAGE_LEVEL_3
-        )
-        val validActiveMode = currentMode in BYDAutoSettingDevice.MASSAGE_MODE_WAVE..BYDAutoSettingDevice.MASSAGE_MODE_SHOULDER
-        val nextMode = if (validActiveMode) currentMode else BYDAutoSettingDevice.MASSAGE_MODE_WAVE
-        return nextMode to clampedLevel
-    }
-
-    /**
-     * 点击按摩模式时返回目标 `(mode, level)`。
-     * 若当前强度为关闭，则自动激活为 1 档。
-     */
-    fun nextMassageOnModeClick(currentLevel: Int, targetMode: Int): Pair<Int, Int> {
-        if (targetMode <= BYDAutoSettingDevice.MASSAGE_MODE_CLOSE) {
-            return BYDAutoSettingDevice.MASSAGE_MODE_CLOSE to BYDAutoSettingDevice.MASSAGE_LEVEL_OFF
-        }
-        val nextLevel = if (currentLevel <= BYDAutoSettingDevice.MASSAGE_LEVEL_OFF) {
-            BYDAutoSettingDevice.MASSAGE_LEVEL_1
-        } else {
-            currentLevel.coerceIn(BYDAutoSettingDevice.MASSAGE_LEVEL_1, BYDAutoSettingDevice.MASSAGE_LEVEL_3)
-        }
-        return targetMode to nextLevel
-    }
-
-    /**
-     * 防止 BYD SDK `getSeatHeatingState()` 在部分车型恒返回 1（OFF）覆盖用户乐观操作。
-     */
-    fun shouldAcceptSeatHeatReadback(currentOptimistic: Int, hardwareReadback: Int): Boolean {
-        if (hardwareReadback !in BYDAutoSettingDevice.SEAT_STATE_OFF..BYDAutoSettingDevice.SEAT_STATE_HIGH) {
-            return false
-        }
-        return currentOptimistic == -1 || hardwareReadback in BYDAutoSettingDevice.SEAT_STATE_LOW..BYDAutoSettingDevice.SEAT_STATE_HIGH
-    }
+    fun clampWindLevel(level: Int): Int = level.coerceIn(1, 7)
 }

@@ -22,15 +22,33 @@ def buildConfigString = { String value ->
     .replace("\"", "\\\"")
 }
 def doubaoDefaultApiKey = buildConfigString(configValue("doubao.api.key", "DOUBAO_API_KEY"))
+def doubaoWebSearchApiKey = buildConfigString(configValue("websearch.api.key", "WEB_SEARCH_API_KEY"))
 def diagnosticUploadToken = buildConfigString(configValue("diagnostic.upload.token", "DIAGNOSTIC_UPLOAD_TOKEN"))
-def diagnosticUploadUrl = buildConfigString(configValue("diagnostic.upload.url", "DIAGNOSTIC_UPLOAD_URL"))
-def updateBaseUrl = buildConfigString(configValue("update.base.url", "UPDATE_BASE_URL"))
+def githubRepo = buildConfigString(configValue("github.repo", "GITHUB_REPO").with { it.isEmpty() ? "ericreed9/byd-auto" : it })
 def updateSigningCertSha256 = buildConfigString(configValue("update.signing.cert.sha256", "UPDATE_SIGNING_CERT_SHA256"))
 def debugKeystorePath = configValue("debug.keystore.path", "DEBUG_KEYSTORE_PATH")
 def releaseKeystorePath = configValue("release.keystore.path", "RELEASE_KEYSTORE_PATH")
 def releaseStorePassword = configValue("release.keystore.storePassword", "RELEASE_STORE_PASSWORD")
 def releaseKeyAlias = configValue("release.keystore.keyAlias", "RELEASE_KEY_ALIAS")
 def releaseKeyPassword = configValue("release.keystore.keyPassword", "RELEASE_KEY_PASSWORD")
+def buildStamp = new Date().format("yyMMdd-HHmm")
+
+// versionCode 与 versionName 绑定，规则同 AppUpdateManager.versionCodeFromName：
+// major*10000 + minor*100 + patch（1.0 -> 10000）。
+def appVersionName = providers.gradleProperty("appVersionName").get()
+def expectedVersionCode = {
+    def parts = appVersionName.split('\\.').collect { it.toInteger() }
+    def major = parts[0]
+    def minor = parts.size() > 1 ? parts[1] : 0
+    def patch = parts.size() > 2 ? parts[2] : 0
+    return major * 10000 + minor * 100 + patch
+}()
+def appVersionCode = providers.gradleProperty("appVersionCode").get().toInteger()
+if (appVersionCode != expectedVersionCode) {
+    throw new GradleException(
+        "appVersionCode=$appVersionCode 与 appVersionName=$appVersionName 不匹配，应为 $expectedVersionCode"
+    )
+}
 
 android {
     namespace 'com.hubery.byd.auto'
@@ -40,10 +58,12 @@ android {
         applicationId "com.hubery.byd.auto"
         minSdk 26
         targetSdk 34
-        versionCode providers.gradleProperty("appVersionCode").get().toInteger()
-        versionName providers.gradleProperty("appVersionName").get()
+        versionCode appVersionCode
+        versionName appVersionName
+        buildConfigField "String", "BUILD_TIME", "\"${buildStamp}\""
+        resValue "string", "app_name", "BydAuto"
         ndk {
-            abiFilters 'armeabi-v7a', 'arm64-v8a'
+            abiFilters 'arm64-v8a'
         }
     }
 
@@ -53,10 +73,10 @@ android {
             dimension "distribution"
             buildConfigField "String", "CHANNEL", "\"community\""
             buildConfigField "boolean", "OFFICIAL_BUILD", "false"
-            buildConfigField "String", "DIAGNOSTIC_UPLOAD_TOKEN", "\"\""
-            buildConfigField "String", "DIAGNOSTIC_UPLOAD_URL", "\"\""
-            buildConfigField "String", "DOUBAO_DEFAULT_API_KEY", "\"\""
-            buildConfigField "String", "UPDATE_BASE_URL", "\"\""
+            buildConfigField "String", "DIAGNOSTIC_UPLOAD_TOKEN", "\"${diagnosticUploadToken}\""
+            buildConfigField "String", "DOUBAO_DEFAULT_API_KEY", "\"${doubaoDefaultApiKey}\""
+            buildConfigField "String", "WEB_SEARCH_DEFAULT_API_KEY", "\"${doubaoWebSearchApiKey}\""
+            buildConfigField "String", "GITHUB_REPO", "\"${githubRepo}\""
             buildConfigField "String", "UPDATE_SIGNING_CERT_SHA256", "\"\""
         }
         official {
@@ -64,9 +84,9 @@ android {
             buildConfigField "String", "CHANNEL", "\"official\""
             buildConfigField "boolean", "OFFICIAL_BUILD", "true"
             buildConfigField "String", "DIAGNOSTIC_UPLOAD_TOKEN", "\"${diagnosticUploadToken}\""
-            buildConfigField "String", "DIAGNOSTIC_UPLOAD_URL", "\"${diagnosticUploadUrl}\""
             buildConfigField "String", "DOUBAO_DEFAULT_API_KEY", "\"${doubaoDefaultApiKey}\""
-            buildConfigField "String", "UPDATE_BASE_URL", "\"${updateBaseUrl}\""
+            buildConfigField "String", "WEB_SEARCH_DEFAULT_API_KEY", "\"${doubaoWebSearchApiKey}\""
+            buildConfigField "String", "GITHUB_REPO", "\"${githubRepo}\""
             buildConfigField "String", "UPDATE_SIGNING_CERT_SHA256", "\"${updateSigningCertSha256}\""
         }
     }
@@ -123,7 +143,7 @@ android {
 
     applicationVariants.all { variant ->
         variant.outputs.all { output ->
-            output.outputFileName = "hubery-byd-auto-${variant.versionName}-${variant.versionCode}-${variant.name}.apk"
+            output.outputFileName = "byd-auto-${variant.versionName}-${buildStamp}-${variant.name}.apk"
         }
     }
 }
