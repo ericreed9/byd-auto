@@ -12,7 +12,6 @@ import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 import com.hubery.byd.auto.manager.FloatAcWindowManager
 import com.hubery.byd.auto.manager.FloatMinimalAcWindowManager
-import com.hubery.byd.auto.manager.FloatNavBarManager
 import com.hubery.byd.auto.manager.PanoramaKeyManager
 import com.hubery.byd.auto.util.FileLogger
 
@@ -43,18 +42,6 @@ class NavBarAccessibilityService : AccessibilityService() {
                     FileLogger.i(TAG, "Executing ACTION_PERFORM_LOCK_SCREEN")
                     com.hubery.byd.auto.manager.LockScreenManager.performLockScreen(context)
                 }
-                ACTION_SHOW_NAV_BAR -> {
-                    FileLogger.i(TAG, "Executing ACTION_SHOW_NAV_BAR")
-                    getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-                        .edit().putBoolean("nav_bar_enabled", true).apply()
-                    FloatNavBarManager.show(this@NavBarAccessibilityService)
-                }
-                ACTION_HIDE_NAV_BAR -> {
-                    FileLogger.i(TAG, "Executing ACTION_HIDE_NAV_BAR")
-                    getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-                        .edit().putBoolean("nav_bar_enabled", false).apply()
-                    FloatNavBarManager.hide()
-                }
             }
         }
     }
@@ -78,8 +65,6 @@ class NavBarAccessibilityService : AccessibilityService() {
             addAction(ACTION_PERFORM_RECENTS)
             addAction(ACTION_PERFORM_SPLIT_SCREEN)
             addAction(ACTION_PERFORM_LOCK_SCREEN)
-            addAction(ACTION_SHOW_NAV_BAR)
-            addAction(ACTION_HIDE_NAV_BAR)
         }
         androidx.core.content.ContextCompat.registerReceiver(
             this,
@@ -89,26 +74,34 @@ class NavBarAccessibilityService : AccessibilityService() {
         )
 
         isRunning = true
+        com.hubery.byd.auto.manager.NativeVoiceKeyManager.reset()
+        com.hubery.byd.auto.manager.NativeVoiceSessionTracker.reset()
+        // 记录车机语音启动/停止广播（语音键、界面按钮、唤醒词恢复的路径诊断）
+        com.hubery.byd.auto.manager.NativeVoiceAssistantLauncher.registerWakeMonitor(this)
         com.hubery.byd.auto.manager.RotationManager.onAccessibilityServiceConnected(this)
         PanoramaKeyManager.onServiceConnected(this)
-
-        // 直接检查 prefs 并显示导航栏，不再延迟
-        val prefs = getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
-        val enabled = prefs.getBoolean("nav_bar_enabled", true)
-        FileLogger.i(TAG, "nav_bar_enabled=$enabled, isRunning=$isRunning")
-        if (enabled) {
-            FileLogger.i(TAG, "Showing nav bar from onServiceConnected")
-            FloatNavBarManager.show(this)
-        }
     }
 
     override fun onKeyEvent(event: KeyEvent): Boolean {
+        // 记录方向盘设备按键原始事件（含 repeat，频率低），便于真车排查长按等按键时序。
+        if (com.hubery.byd.auto.manager.KeyDeviceClassifier.isDirectionDevice(event.device?.name)) {
+            FileLogger.i(
+                TAG,
+                "Steering key event keyCode=${event.keyCode} action=${event.action}" +
+                    " eventTime=${event.eventTime} downTime=${event.downTime}" +
+                    " repeat=${event.repeatCount} flags=${event.flags} isLongPress=${event.isLongPress}"
+            )
+        }
         if (FloatMinimalAcWindowManager.isShowing || FloatAcWindowManager.isShowing) {
             FileLogger.d(
                 TAG,
                 "AC panel key event device=${event.device?.name} keyCode=${event.keyCode}" +
                     " action=${event.action} repeat=${event.repeatCount}"
             )
+        }
+        // 方向盘原生语音键可改为唤起/退出豆包语音；开启时在系统处理前吃掉语音键事件。
+        if (com.hubery.byd.auto.manager.NativeVoiceKeyManager.handleKeyEvent(this, event)) {
+            return true
         }
         // 空调浮窗显示期间优先响应温度/风量按键；关闭后回到 360 全景与自定义按键映射。
         if (FloatMinimalAcWindowManager.handleDirectionalKeyEvent(event)) {
@@ -118,11 +111,11 @@ class NavBarAccessibilityService : AccessibilityService() {
             return true
         }
         // 360 全景显示时，方向盘方向键优先交给全景应用控制视角；
-        // 外接蓝牙按键和全景退出后的按键继续走下面的原有映射。
+        // 已绑定的方向盘按键和全景退出后的按键继续走下面的原有映射。
         if (PanoramaKeyManager.handleKeyEvent(this, event)) {
             return true
         }
-        if (com.hubery.byd.auto.manager.BluetoothKeyManager.onKeyEvent(event)) {
+        if (com.hubery.byd.auto.manager.KeyBindingManager.onKeyEvent(event)) {
             return true
         }
         return super.onKeyEvent(event)
@@ -131,15 +124,27 @@ class NavBarAccessibilityService : AccessibilityService() {
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         event ?: return
         PanoramaKeyManager.onAccessibilityEvent(event)
+        com.hubery.byd.auto.manager.NativeVoiceSessionTracker.onAccessibilityEvent(event)
     }
 
     override fun onInterrupt() {
         FileLogger.i(TAG, "onInterrupt called")
+        dismissAcOverlays()
         isRunning = false
     }
 
     override fun onUnbind(intent: Intent?): Boolean {
         FileLogger.i(TAG, "onUnbind called")
+        try {
+            unregisterReceiver(actionReceiver)
+        } catch (_: Exception) {}
+        dismissAcOverlays()
+        isRunning = false
+        if (instance == this) {
+            instance = null
+        }
+        // 返回 false：若系统重新绑定会走完整 onDestroy/onServiceConnected 生命周期，
+        // 避免 onRebind 时 receiver 与 Panorama/Rotation 监听未重新注册。
         return super.onUnbind(intent)
     }
 
@@ -156,10 +161,22 @@ class NavBarAccessibilityService : AccessibilityService() {
         } catch (_: Exception) {}
         PanoramaKeyManager.onServiceDestroyed()
         com.hubery.byd.auto.manager.RotationManager.onAccessibilityServiceDestroyed(this)
+        dismissAcOverlays()
         isRunning = false
         if (instance == this) {
             instance = null
         }
+    }
+
+    /**
+     * 无障碍服务被系统停用/中断时，按键已无法继续响应，主动收起空调悬浮窗，
+     * 避免悬浮窗因为失去按键通道而滞留。
+     */
+    private fun dismissAcOverlays() {
+        runCatching { FloatMinimalAcWindowManager.hide() }
+            .onFailure { FileLogger.w(TAG, "Failed to hide minimal AC panel: ${it.message}") }
+        runCatching { FloatAcWindowManager.hide() }
+            .onFailure { FileLogger.w(TAG, "Failed to hide full AC panel: ${it.message}") }
     }
 
     companion object {
@@ -169,8 +186,6 @@ class NavBarAccessibilityService : AccessibilityService() {
         const val ACTION_PERFORM_RECENTS = "com.hubery.byd.auto.ACTION_PERFORM_RECENTS"
         const val ACTION_PERFORM_SPLIT_SCREEN = "com.hubery.byd.auto.ACTION_PERFORM_SPLIT_SCREEN"
         const val ACTION_PERFORM_LOCK_SCREEN = "com.hubery.byd.auto.ACTION_PERFORM_LOCK_SCREEN"
-        const val ACTION_SHOW_NAV_BAR = "com.hubery.byd.auto.ACTION_SHOW_NAV_BAR"
-        const val ACTION_HIDE_NAV_BAR = "com.hubery.byd.auto.ACTION_HIDE_NAV_BAR"
 
         @Volatile
         var isRunning = false

@@ -7,7 +7,7 @@ object VoiceAssistantConfigStore {
     private const val TAG = "VoiceConfigStore"
     private const val PREFS_NAME = "voice_assistant_prefs"
     private const val KEY_SCHEMA_VERSION = "config_schema_version"
-    private const val CURRENT_SCHEMA_VERSION = 2
+    private const val CURRENT_SCHEMA_VERSION = 3
 
     private const val KEY_API_KEY = "api_key"
     private const val KEY_DIALOG_ADDRESS = "dialog_address"
@@ -15,6 +15,7 @@ object VoiceAssistantConfigStore {
     private const val KEY_FRONTIER_URL = "frontier_url"
     private const val KEY_USE_QUIC = "use_quic_transport"
     private const val KEY_SHOW_FLOATING_BALL = "show_floating_ball"
+    private const val KEY_NATIVE_VOICE_KEY_DOUBAO = "native_voice_key_doubao"
     private const val KEY_WAVE_STYLE = "voice_wave_style"
     private const val KEY_BALL_POS_VERSION = "ball_pos_version"
     private const val CURRENT_BALL_POS_VERSION = 2
@@ -23,11 +24,14 @@ object VoiceAssistantConfigStore {
     private const val KEY_MODEL_VERSION = "model_version"
     private const val KEY_VOICE_ID = "voice_id"
     private const val KEY_ENABLE_VEHICLE_TOOLS = "enable_vehicle_tools"
-    private const val KEY_ALLOW_DOOR_LOCK_TOOL = "allow_door_lock_tool"
+    private const val KEY_ENABLE_WEB_SEARCH = "enable_web_search"
+    private const val KEY_WEB_SEARCH_API_KEY = "web_search_api_key"
+    private const val KEY_WEB_SEARCH_TYPE = "web_search_type"
     private const val KEY_ENABLE_GREETING = "enable_greeting"
     private const val KEY_GREETING_TEXT = "greeting_text"
     private const val KEY_IDLE_TIMEOUT_SECONDS = "idle_timeout_seconds"
     private const val KEY_CUSTOM_INSTRUCTIONS = "custom_instructions"
+    private const val KEY_ENABLE_RECORD_DUMP = "enable_record_dump"
 
     fun load(context: Context): VoiceAssistantConfig {
         val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -35,7 +39,22 @@ object VoiceAssistantConfigStore {
         val storedVersion = prefs.getInt(KEY_SCHEMA_VERSION, 1)
         val rawQuic = prefs.getBoolean(KEY_USE_QUIC, defaults.useQuicTransport)
         // Migrate v1 installs (which defaulted to QUIC + openspeech mismatch) to stable WebSocket.
-        val effectiveQuic = if (storedVersion < CURRENT_SCHEMA_VERSION) false else rawQuic
+        val effectiveQuic = if (storedVersion < 2) false else rawQuic
+
+        // v3 migration: old installs persisted the previous greeting defaults
+        // (disabled + "你好，我在呢") whenever any setting was saved. Reset those to the new
+        // defaults (enabled + "Hello") unless the user customized the greeting text.
+        val rawGreetingEnabled = prefs.getBoolean(KEY_ENABLE_GREETING, defaults.enableGreeting)
+        val rawGreetingText = prefs.getString(KEY_GREETING_TEXT, null)?.trim()
+        val legacyGreetingText = rawGreetingText.isNullOrEmpty() ||
+            rawGreetingText == VoiceAssistantConfig.LEGACY_GREETING_TEXT
+        val migrateGreeting = storedVersion < 3 && legacyGreetingText
+        val effectiveGreetingEnabled = if (migrateGreeting) defaults.enableGreeting else rawGreetingEnabled
+        val effectiveGreetingText = if (migrateGreeting) {
+            defaults.greetingText
+        } else {
+            rawGreetingText?.ifEmpty { defaults.greetingText } ?: defaults.greetingText
+        }
 
         val config = VoiceAssistantConfig(
             apiKey = prefs.getString(KEY_API_KEY, "") ?: "",
@@ -47,38 +66,53 @@ object VoiceAssistantConfigStore {
                 ?.trim()?.ifEmpty { defaults.frontierUrl } ?: defaults.frontierUrl,
             useQuicTransport = effectiveQuic,
             showFloatingBall = prefs.getBoolean(KEY_SHOW_FLOATING_BALL, defaults.showFloatingBall),
+            nativeVoiceKeyDoubao = prefs.getBoolean(KEY_NATIVE_VOICE_KEY_DOUBAO, defaults.nativeVoiceKeyDoubao),
             waveStyle = VoiceWaveStyle.fromId(prefs.getString(KEY_WAVE_STYLE, null)),
             modelVersion = prefs.getString(KEY_MODEL_VERSION, defaults.modelVersion)
                 ?.trim()?.ifEmpty { defaults.modelVersion } ?: defaults.modelVersion,
             voiceId = prefs.getString(KEY_VOICE_ID, defaults.voiceId)
                 ?.trim()?.ifEmpty { defaults.voiceId } ?: defaults.voiceId,
             enableVehicleTools = prefs.getBoolean(KEY_ENABLE_VEHICLE_TOOLS, defaults.enableVehicleTools),
-            allowDoorLockTool = prefs.getBoolean(KEY_ALLOW_DOOR_LOCK_TOOL, defaults.allowDoorLockTool),
-            enableGreeting = prefs.getBoolean(KEY_ENABLE_GREETING, defaults.enableGreeting),
-            greetingText = prefs.getString(KEY_GREETING_TEXT, defaults.greetingText)
-                ?.trim()?.ifEmpty { defaults.greetingText } ?: defaults.greetingText,
+            enableWebSearch = prefs.getBoolean(KEY_ENABLE_WEB_SEARCH, defaults.enableWebSearch),
+            webSearchApiKey = prefs.getString(KEY_WEB_SEARCH_API_KEY, "") ?: "",
+            webSearchType = prefs.getString(KEY_WEB_SEARCH_TYPE, defaults.webSearchType)
+                ?.trim()?.ifEmpty { defaults.webSearchType } ?: defaults.webSearchType,
+            enableGreeting = effectiveGreetingEnabled,
+            greetingText = effectiveGreetingText,
             idleTimeoutSeconds = prefs.getInt(KEY_IDLE_TIMEOUT_SECONDS, defaults.idleTimeoutSeconds)
                 .coerceIn(
                     VoiceAssistantConfig.MIN_IDLE_TIMEOUT_SECONDS,
                     VoiceAssistantConfig.MAX_IDLE_TIMEOUT_SECONDS
                 ),
-            customInstructions = prefs.getString(KEY_CUSTOM_INSTRUCTIONS, "") ?: ""
+            customInstructions = prefs.getString(KEY_CUSTOM_INSTRUCTIONS, "") ?: "",
+            enableRecordDump = prefs.getBoolean(KEY_ENABLE_RECORD_DUMP, defaults.enableRecordDump)
         )
 
         if (storedVersion < CURRENT_SCHEMA_VERSION) {
-            prefs.edit()
+            val editor = prefs.edit()
                 .putInt(KEY_SCHEMA_VERSION, CURRENT_SCHEMA_VERSION)
-                .putBoolean(KEY_USE_QUIC, effectiveQuic)
-                .apply()
-            FileLogger.i(TAG, "Migrated voice config schema $storedVersion -> $CURRENT_SCHEMA_VERSION (useQuic=$effectiveQuic)")
+            if (storedVersion < 2) {
+                editor.putBoolean(KEY_USE_QUIC, effectiveQuic)
+            }
+            if (storedVersion < 3) {
+                editor.putBoolean(KEY_ENABLE_GREETING, effectiveGreetingEnabled)
+                    .putString(KEY_GREETING_TEXT, effectiveGreetingText)
+            }
+            editor.apply()
+            FileLogger.i(
+                TAG,
+                "Migrated voice config schema $storedVersion -> $CURRENT_SCHEMA_VERSION" +
+                    " (useQuic=$effectiveQuic greeting=$effectiveGreetingEnabled text=$effectiveGreetingText)"
+            )
         }
         return config
     }
 
     fun save(context: Context, config: VoiceAssistantConfig) {
         val safeTimeout = config.clampedIdleTimeoutSeconds()
-        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
+        val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val searchApiKey = config.webSearchApiKey.trim()
+        prefs.edit()
             .putInt(KEY_SCHEMA_VERSION, CURRENT_SCHEMA_VERSION)
             .putString(KEY_API_KEY, config.apiKey.trim())
             .putString(KEY_DIALOG_ADDRESS, config.dialogAddress.trim().ifEmpty { VoiceAssistantConfig.DEFAULT_DIALOG_ADDRESS })
@@ -86,15 +120,19 @@ object VoiceAssistantConfigStore {
             .putString(KEY_FRONTIER_URL, config.frontierUrl.trim().ifEmpty { VoiceAssistantConfig.DEFAULT_FRONTIER_URL })
             .putBoolean(KEY_USE_QUIC, config.useQuicTransport)
             .putBoolean(KEY_SHOW_FLOATING_BALL, config.showFloatingBall)
+            .putBoolean(KEY_NATIVE_VOICE_KEY_DOUBAO, config.nativeVoiceKeyDoubao)
             .putString(KEY_WAVE_STYLE, config.waveStyle.id)
             .putString(KEY_MODEL_VERSION, config.modelVersion.trim().ifEmpty { VoiceAssistantConfig.DEFAULT_MODEL_VERSION })
             .putString(KEY_VOICE_ID, config.voiceId.trim().ifEmpty { VoiceAssistantConfig.DEFAULT_VOICE_ID })
             .putBoolean(KEY_ENABLE_VEHICLE_TOOLS, config.enableVehicleTools)
-            .putBoolean(KEY_ALLOW_DOOR_LOCK_TOOL, config.allowDoorLockTool)
+            .putBoolean(KEY_ENABLE_WEB_SEARCH, config.enableWebSearch)
+            .putString(KEY_WEB_SEARCH_API_KEY, searchApiKey)
+            .putString(KEY_WEB_SEARCH_TYPE, config.webSearchType.trim().ifEmpty { VoiceAssistantConfig.DEFAULT_WEB_SEARCH_TYPE })
             .putBoolean(KEY_ENABLE_GREETING, config.enableGreeting)
             .putString(KEY_GREETING_TEXT, config.greetingText.trim().ifEmpty { VoiceAssistantConfig.DEFAULT_GREETING_TEXT })
             .putInt(KEY_IDLE_TIMEOUT_SECONDS, safeTimeout)
             .putString(KEY_CUSTOM_INSTRUCTIONS, config.customInstructions.trim())
+            .putBoolean(KEY_ENABLE_RECORD_DUMP, config.enableRecordDump)
             .apply()
 
         FileLogger.i(
@@ -102,11 +140,16 @@ object VoiceAssistantConfigStore {
             "Voice config saved key=${maskedApiKey(config.effectiveApiKey())}" +
                 " quic=${config.useQuicTransport}" +
                 " ball=${config.showFloatingBall}" +
+                " nativeVoiceKey=${config.nativeVoiceKeyDoubao}" +
                 " model=${config.modelVersion}" +
                 " voice=${config.voiceId}" +
                 " tools=${config.enableVehicleTools}" +
-                " doorLock=${config.allowDoorLockTool}" +
-                " idle=${safeTimeout}s"
+                " webSearch=${config.enableWebSearch}" +
+                " webSearchType=${config.webSearchType}" +
+                " webSearchKey=${maskedApiKey(config.effectiveWebSearchApiKey())}" +
+                " greeting=${config.enableGreeting}:${config.greetingText}" +
+                " idle=${safeTimeout}s" +
+                " recordDump=${config.enableRecordDump}"
         )
     }
 
@@ -181,6 +224,14 @@ object VoiceAssistantConfigStore {
         save(context, defaults)
         return defaults
     }
+
+    /** 轻量读取原生语音键接管开关，供无障碍按键回调每次按键快速判断。 */
+    fun isNativeVoiceKeyEnabled(context: Context): Boolean =
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getBoolean(
+                KEY_NATIVE_VOICE_KEY_DOUBAO,
+                VoiceAssistantConfig.DEFAULT_NATIVE_VOICE_KEY_DOUBAO
+            )
 
     fun maskedApiKey(rawKey: String): String {
         val trimmed = rawKey.trim()

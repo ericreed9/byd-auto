@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/hubery-code/hubery-byd-auto/actions/workflows/ci.yml/badge.svg)](https://github.com/hubery-code/hubery-byd-auto/actions/workflows/ci.yml)
 
-比亚迪 DiLink 车机控制 App，包名 `com.hubery.byd.auto`。通过 BYD 系统 SDK 反射接口控制空调、车窗、天窗、门锁、座椅等硬件，并提供自定义导航栏、按键映射、BLE 外设控制、360 全景按键、升级与诊断能力。
+比亚迪 DiLink 车机控制 App，包名 `com.hubery.byd.auto`。通过 BYD 系统 SDK 反射接口控制空调、车窗、天窗、门锁、座椅等硬件，并提供自定义导航栏、方向盘按键映射、360 全景按键、升级与诊断能力。
 
 ## 兼容环境
 
@@ -18,17 +18,19 @@
 | compileSdk / targetSdk | 34 |
 | minSdk | 26 |
 | Gradle / AGP | 8.5 / 8.2.0 |
-| 当前版本 | 2.0.0 (20000) |
-| 社区版 Debug APK | `app/build/outputs/apk/community/debug/hubery-byd-auto-2.0.0-20000-communityDebug.apk` |
+| 当前版本 | 1.0 (10000) |
+| 社区版 Release APK | `app/build/outputs/apk/community/release/byd-auto-1.0-<构建时间戳>-communityRelease.apk` |
 
-APK 命名规则：`hubery-byd-auto-<versionName>-<versionCode>-<variantName>.apk`，版本值读取自 `gradle.properties`。
+版本值读取自 `gradle.properties`：`appVersionName` 为对外版本号，`appVersionCode = major*10000 + minor*100 + patch`（如 `1.0 -> 10000`），构建时会校验两者一致；应用内更新检查也按同一规则推导远端版本。
+
+APK 命名规则：`byd-auto-<versionName>-<构建时间戳>-<variantName>.apk`。
 
 ## 构建与测试
 
 ```powershell
 .\gradlew.bat test
 .\gradlew.bat assembleCommunityDebug
-adb install -r app/build/outputs/apk/community/debug/hubery-byd-auto-2.0.0-20000-communityDebug.apk
+adb install -r app/build/outputs/apk/community/debug/byd-auto-1.0-<构建时间戳>-communityDebug.apk
 ```
 
 官方版使用 `.\gradlew.bat assembleOfficialRelease` 构建（需要先配置 release 签名，见下文）。
@@ -68,7 +70,7 @@ adb shell pm install -r /data/local/tmp/hubery-byd-auto.apk
 
 1. **开启车机 ADB**：点击“打开 BYD ADB 开关”，优先跳转 `com.byd.byddevelopmenttools/.ADBSettingsActivity`；找不到时回退到 Android 开发者选项。DiLink 4.0 也可在“车辆设置 → DiLink → 版本管理”连续点击“恢复出厂设置”文字约 10 次进入调试页，只开启 USB 调试和无线 ADB。
 2. **一键自动授权**：通过本地 ADB（`127.0.0.1:<service.adb.tcp.port>`，默认 5555）授予运行时权限、系统设置权限、悬浮窗、未知来源安装、后台白名单，并写入无障碍服务。结果以回读到的真实状态为准。
-3. **无法开启 ADB 时手动兜底**：向导提供无障碍、悬浮窗、自启动管理、运行时权限等系统设置入口；核心功能只需“悬浮窗 + 无障碍 + 定位与蓝牙”即可使用，静默安装/应用冻结/全局沉浸等高级能力才依赖 ADB。
+3. **无法开启 ADB 时手动兜底**：向导提供无障碍、悬浮窗、自启动管理、运行时权限等系统设置入口；核心功能只需“悬浮窗 + 无障碍 + 定位”即可使用，静默安装/应用冻结/全局沉浸等高级能力才依赖 ADB。
 
 首页在核心授权未完成时会保留“首次安装初始化”横幅，车机工具箱也有“初始化向导”入口。
 
@@ -79,11 +81,10 @@ adb shell pm install -r /data/local/tmp/hubery-byd-auto.apk
 ```properties
 # 豆包语音默认 API Key（可选）
 doubao.api.key=
-# 诊断日志上传地址与 token（可选，留空则禁用上传）
-diagnostic.upload.url=https://<your-host>/api/v1/diagnostics
+# 诊断日志上传到 GitHub Gist 的 Token（需要 gist 权限；留空则禁用上传）
 diagnostic.upload.token=
-# 版本检查与 APK 下载服务器（可选，留空则禁用在线升级）
-update.base.url=https://<your-host>
+# GitHub 仓库，用于检查更新（GitHub Releases）与下载 APK（留空默认 ericreed9/byd-auto）
+github.repo=ericreed9/byd-auto
 # 官方 APK 签名证书 SHA-256，用于校验更新包（可选，留空跳过校验）
 update.signing.cert.sha256=
 # Release 签名（官方版发布用）

@@ -5,7 +5,7 @@ import com.hubery.byd.auto.util.FileLogger
 
 /**
  * Shared dispatcher for bodywork actions triggered by steering-wheel mappings
- * or by direct commands from an external Bluetooth device.
+ * or by direct commands from a bound steering-wheel key.
  */
 object BodyworkActionManager {
     private const val TAG = "BodyworkActionManager"
@@ -31,17 +31,12 @@ object BodyworkActionManager {
     const val CMD_MOON_ROOF_VENTILATE = 86
     const val CMD_MOON_ROOF_STOP = 87
 
-    const val CMD_SUNSHADE_OPEN = 88
-    const val CMD_SUNSHADE_CLOSE = 89
-    const val CMD_SUNSHADE_HALF_OPEN = 90
-    const val CMD_SUNSHADE_STOP = 91
-
     /**
      * @return true when [commandId] belongs to this dispatcher, even if the
      * vehicle does not support the requested hardware.
      */
     fun execute(commandId: Int, device: BYDAutoBodyworkDevice?): Boolean {
-        if (commandId !in CMD_ALL_WINDOWS_OPEN..CMD_SUNSHADE_STOP) {
+        if (commandId !in CMD_ALL_WINDOWS_OPEN..CMD_MOON_ROOF_STOP) {
             return false
         }
 
@@ -104,12 +99,6 @@ object BodyworkActionManager {
             )
             CMD_MOON_ROOF_STOP -> device.controlMoonRoof(BYDAutoBodyworkDevice.MOON_ROOF_STOP)
 
-            CMD_SUNSHADE_OPEN -> device.setSunshadeState(BYDAutoBodyworkDevice.SUNSHADE_OPEN)
-            CMD_SUNSHADE_CLOSE -> device.setSunshadeState(BYDAutoBodyworkDevice.SUNSHADE_CLOSE)
-            CMD_SUNSHADE_HALF_OPEN -> device.setSunshadeState(
-                BYDAutoBodyworkDevice.SUNSHADE_OPEN_HALF
-            )
-            CMD_SUNSHADE_STOP -> device.setSunshadeState(BYDAutoBodyworkDevice.SUNSHADE_STOP)
             else -> return false
         }
 

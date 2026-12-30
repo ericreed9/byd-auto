@@ -58,4 +58,69 @@ class AcPanelKeyPolicyTest {
         assertNull(AcPanelKeyPolicy.actionFor(KeyEvent.KEYCODE_ENTER))
         assertNull(AcPanelKeyPolicy.actionFor(KeyEvent.KEYCODE_BACK))
     }
+
+    @Test
+    fun `duplicate volume step from alias broadcast or key event is ignored`() {
+        // 100ms 内同方向重复（例如两个别名音量流广播）直接忽略
+        assertTrue(
+            AcPanelKeyPolicy.shouldIgnoreDuplicateVolumeStep(
+                now = 10_050L,
+                lastStepAt = 10_000L,
+                lastStepDelta = 1,
+                lastStepSource = "volumeBroadcast",
+                delta = 1,
+                source = "volumeBroadcast"
+            )
+        )
+        // 不同来源（音量广播与 KeyEvent）在较长时间内同方向也视为同一次按键
+        assertTrue(
+            AcPanelKeyPolicy.shouldIgnoreDuplicateVolumeStep(
+                now = 10_250L,
+                lastStepAt = 10_000L,
+                lastStepDelta = -1,
+                lastStepSource = "volumeBroadcast",
+                delta = -1,
+                source = "keyEvent"
+            )
+        )
+        // 超过窗口后的同向快速连按应生效
+        assertFalse(
+            AcPanelKeyPolicy.shouldIgnoreDuplicateVolumeStep(
+                now = 10_200L,
+                lastStepAt = 10_000L,
+                lastStepDelta = 1,
+                lastStepSource = "volumeBroadcast",
+                delta = 1,
+                source = "volumeBroadcast"
+            )
+        )
+        // 反方向立即生效
+        assertFalse(
+            AcPanelKeyPolicy.shouldIgnoreDuplicateVolumeStep(
+                now = 10_040L,
+                lastStepAt = 10_000L,
+                lastStepDelta = 1,
+                lastStepSource = "volumeBroadcast",
+                delta = -1,
+                source = "keyEvent"
+            )
+        )
+        assertFalse(
+            AcPanelKeyPolicy.shouldIgnoreDuplicateVolumeStep(
+                now = 10_000L,
+                lastStepAt = 0L,
+                lastStepDelta = 0,
+                lastStepSource = "",
+                delta = 1,
+                source = "volumeBroadcast"
+            )
+        )
+    }
+
+    @Test
+    fun `quick ac key 289 is never consumed by ac panel key handling`() {
+        assertEquals(289, KeyBindingManager.DEFAULT_QUICK_AC_KEYCODE)
+        assertNull(AcPanelKeyPolicy.actionFor(KeyBindingManager.DEFAULT_QUICK_AC_KEYCODE))
+        assertNull(AcPanelKeyPolicy.volumeTemperatureDelta(KeyBindingManager.DEFAULT_QUICK_AC_KEYCODE))
+    }
 }

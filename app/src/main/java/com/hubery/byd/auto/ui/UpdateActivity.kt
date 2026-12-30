@@ -37,7 +37,6 @@ class UpdateActivity : BaseActivity() {
     private lateinit var progress: ProgressBar
     private lateinit var progressText: TextView
     private lateinit var primaryButton: MaterialButton
-    private lateinit var recheckButton: MaterialButton
     private lateinit var uploadDiagnosticsButton: MaterialButton
     private lateinit var diagnosticUploadStatus: TextView
     private lateinit var stepDownloadTag: TextView
@@ -104,7 +103,6 @@ class UpdateActivity : BaseActivity() {
         progress = findViewById(R.id.progress_update)
         progressText = findViewById(R.id.tv_update_progress)
         primaryButton = findViewById(R.id.btn_update_primary)
-        recheckButton = findViewById(R.id.btn_update_recheck)
         uploadDiagnosticsButton = findViewById(R.id.btn_upload_diagnostics)
         diagnosticUploadStatus = findViewById(R.id.tv_diagnostic_upload_status)
         stepDownloadTag = findViewById(R.id.tv_step_download_tag)
@@ -113,9 +111,6 @@ class UpdateActivity : BaseActivity() {
     }
 
     private fun bindActions() {
-        recheckButton.setOnClickListener {
-            checkForUpdate()
-        }
         uploadDiagnosticsButton.setOnClickListener {
             confirmDiagnosticUpload()
         }
@@ -230,10 +225,8 @@ class UpdateActivity : BaseActivity() {
                     release = null
                     serverStatus.setText(R.string.update_server_online)
                     targetVersion.setText(R.string.update_latest_title)
-                    updateMeta.text = getString(
-                        R.string.update_latest_meta,
-                        BuildConfig.VERSION_NAME
-                    )
+                    // 当前版本号已在左侧安装卡片展示，这里不再重复“已安装 x.y.z”。
+                    updateMeta.visibility = View.GONE
                     updateNotes.setText(R.string.update_latest_description)
                     hideProgress()
                     primaryButton.isEnabled = true
@@ -243,6 +236,7 @@ class UpdateActivity : BaseActivity() {
                     release = null
                     serverStatus.setText(R.string.update_server_unavailable)
                     targetVersion.setText(R.string.update_check_failed_title)
+                    updateMeta.visibility = View.VISIBLE
                     updateMeta.text = result.message
                     updateNotes.setText(R.string.update_check_failed_description)
                     hideProgress()
@@ -259,6 +253,7 @@ class UpdateActivity : BaseActivity() {
             R.string.update_target_version_value,
             value.versionName
         )
+        updateMeta.visibility = View.VISIBLE
         updateMeta.text = getString(
             R.string.update_release_meta,
             value.versionCode,
@@ -286,7 +281,7 @@ class UpdateActivity : BaseActivity() {
                 value
             ) { downloaded, total ->
                 runOnUiThread {
-                    stepDownloadTag.text = "STEP 01 · 进行中"
+                    stepDownloadTag.text = "第 1 步 · 进行中"
                     stepDownloadTag.setTextColor(Color.parseColor("#38BDF8"))
                     val percent = if (total > 0) {
                         ((downloaded * 100L) / total).toInt().coerceIn(0, 100)
@@ -333,11 +328,11 @@ class UpdateActivity : BaseActivity() {
         progressText.setText(R.string.update_download_complete)
         primaryButton.isEnabled = true
         primaryButton.setText(R.string.update_install_action)
-        stepDownloadTag.text = "STEP 01 · 已完成"
+        stepDownloadTag.text = "第 1 步 · 已完成"
         stepDownloadTag.setTextColor(Color.parseColor("#7CEAC7"))
-        stepVerifyTag.text = "STEP 02 · 已校验"
+        stepVerifyTag.text = "第 2 步 · 已校验"
         stepVerifyTag.setTextColor(Color.parseColor("#7CEAC7"))
-        stepInstallTag.text = "STEP 03 · 待安装"
+        stepInstallTag.text = "第 3 步 · 待安装"
         stepInstallTag.setTextColor(Color.parseColor("#38BDF8"))
     }
 

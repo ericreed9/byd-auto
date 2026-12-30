@@ -50,7 +50,7 @@
                 android:ellipsize="middle"
                 android:singleLine="true"
                 android:textColor="@color/cockpit_text_muted"
-                android:textSize="10.5sp" />
+                android:textSize="11.5sp" />
         </LinearLayout>
 
         <TextView
@@ -63,7 +63,7 @@
             android:paddingStart="9dp"
             android:paddingEnd="9dp"
             android:textColor="@color/cockpit_mint_text"
-            android:textSize="10.5sp"
+            android:textSize="11.5sp"
             android:textStyle="bold" />
 
         <com.google.android.material.button.MaterialButton

@@ -3,7 +3,6 @@ package com.hubery.byd.auto.util
 import android.Manifest
 import android.app.Activity
 import android.app.Application
-import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
@@ -12,7 +11,7 @@ import android.os.Process
 import android.provider.Settings
 import androidx.core.content.ContextCompat
 import com.hubery.byd.auto.BuildConfig
-import com.hubery.byd.auto.manager.BluetoothKeyManager
+import com.hubery.byd.auto.manager.KeyBindingManager
 import java.io.File
 import java.io.FileWriter
 import java.io.PrintWriter
@@ -106,9 +105,6 @@ object AppDiagnostics {
         val configuration = context.resources.configuration
         val runtime = Runtime.getRuntime()
         val permissions = listOf(
-            Manifest.permission.BLUETOOTH_CONNECT,
-            Manifest.permission.BLUETOOTH_SCAN,
-            Manifest.permission.BLUETOOTH_ADVERTISE,
             Manifest.permission.ACCESS_FINE_LOCATION,
             Manifest.permission.SYSTEM_ALERT_WINDOW,
             Manifest.permission.WRITE_SECURE_SETTINGS,
@@ -120,17 +116,6 @@ object AppDiagnostics {
                 permission
             ) == PackageManager.PERMISSION_GRANTED
             "permission.$permission=$granted"
-        }
-
-        val bluetoothSummary = try {
-            val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter
-            listOf(
-                "bluetooth.adapterPresent=${adapter != null}",
-                "bluetooth.enabled=${adapter?.isEnabled}",
-                "bluetooth.multipleAdvertisement=${adapter?.isMultipleAdvertisementSupported}"
-            ).joinToString("\n")
-        } catch (error: Exception) {
-            "bluetooth.error=${error.javaClass.simpleName}:${error.message}"
         }
 
         val accessibilityServices = try {
@@ -170,10 +155,6 @@ object AppDiagnostics {
                 "feature.automotive=" +
                     packageManager.hasSystemFeature(PackageManager.FEATURE_AUTOMOTIVE)
             )
-            appendLine(
-                "feature.bluetoothLe=" +
-                    packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE)
-            )
             appendLine("display.widthPixels=${display.widthPixels}")
             appendLine("display.heightPixels=${display.heightPixels}")
             appendLine("display.densityDpi=${display.densityDpi}")
@@ -190,8 +171,7 @@ object AppDiagnostics {
                 "settings.accessibilityServiceEnabled=" +
                     accessibilityServices.contains(BuildConfig.APPLICATION_ID)
             )
-            appendLine("binding.mappingCount=${BluetoothKeyManager.getMappingCount()}")
-            appendLine(bluetoothSummary)
+            appendLine("keyBinding.mappingCount=${KeyBindingManager.getMappingCount()}")
             VehicleSystemInfo.capture().toDiagnosticLines().forEach { line ->
                 appendLine(line)
             }

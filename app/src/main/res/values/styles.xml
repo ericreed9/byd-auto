@@ -4,8 +4,8 @@
         <item name="android:fontFamily">sans</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:statusBarColor">#060B13</item>
-        <item name="android:navigationBarColor">#060B13</item>
+        <item name="android:statusBarColor">#070B12</item>
+        <item name="android:navigationBarColor">#070B12</item>
         <item name="colorPrimary">#2B9CFF</item>
         <item name="colorPrimaryVariant">#1E7EF5</item>
         <item name="colorAccent">#38BDF8</item>
@@ -14,11 +14,11 @@
     <style name="Widget.Hubery.Button.Primary" parent="Widget.MaterialComponents.Button">
         <item name="android:textAllCaps">false</item>
         <item name="android:textColor">#FFFFFF</item>
-        <item name="android:textSize">13.5sp</item>
+        <item name="android:textSize">14sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:insetTop">0dp</item>
         <item name="android:insetBottom">0dp</item>
-        <item name="backgroundTint">#2185F7</item>
+        <item name="backgroundTint">#1B6FE0</item>
         <item name="cornerRadius">12dp</item>
         <item name="elevation">0dp</item>
     </style>
@@ -26,11 +26,11 @@
     <style name="Widget.Hubery.Button.Mint" parent="Widget.MaterialComponents.Button">
         <item name="android:textAllCaps">false</item>
         <item name="android:textColor">#FFFFFF</item>
-        <item name="android:textSize">13.5sp</item>
+        <item name="android:textSize">14sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:insetTop">0dp</item>
         <item name="android:insetBottom">0dp</item>
-        <item name="backgroundTint">#1E9E7A</item>
+        <item name="backgroundTint">#16805F</item>
         <item name="cornerRadius">12dp</item>
         <item name="elevation">0dp</item>
     </style>
@@ -38,26 +38,26 @@
     <style name="Widget.Hubery.Button.Secondary" parent="Widget.MaterialComponents.Button.OutlinedButton">
         <item name="android:textAllCaps">false</item>
         <item name="android:textColor">#E2EEF9</item>
-        <item name="android:textSize">13.5sp</item>
+        <item name="android:textSize">14sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:insetTop">0dp</item>
         <item name="android:insetBottom">0dp</item>
-        <item name="backgroundTint">#1B2A3E</item>
+        <item name="backgroundTint">#1B2738</item>
         <item name="cornerRadius">12dp</item>
-        <item name="strokeColor">#334E6B</item>
+        <item name="strokeColor">#33465E</item>
         <item name="strokeWidth">1dp</item>
     </style>
 
     <style name="Widget.Hubery.Button.Ghost" parent="Widget.MaterialComponents.Button.OutlinedButton">
         <item name="android:textAllCaps">false</item>
-        <item name="android:textColor">#9BB0C6</item>
+        <item name="android:textColor">#B6C3D3</item>
         <item name="android:textSize">13sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:insetTop">0dp</item>
         <item name="android:insetBottom">0dp</item>
-        <item name="backgroundTint">#101A28</item>
+        <item name="backgroundTint">@color/cockpit_bg_card</item>
         <item name="cornerRadius">12dp</item>
-        <item name="strokeColor">#26394E</item>
+        <item name="strokeColor">#27384D</item>
         <item name="strokeWidth">1dp</item>
     </style>
 
@@ -96,10 +96,10 @@
     <style name="ThemeOverlay.Hubery.BindingDialog"
         parent="ThemeOverlay.MaterialComponents.MaterialAlertDialog">
         <item name="colorPrimary">#2B9CFF</item>
-        <item name="colorSurface">#0F1927</item>
-        <item name="colorOnSurface">#F4F8FD</item>
-        <item name="android:textColorPrimary">#F4F8FD</item>
-        <item name="android:textColorSecondary">#9BB0C6</item>
+        <item name="colorSurface">#121A26</item>
+        <item name="colorOnSurface">#F5F8FC</item>
+        <item name="android:textColorPrimary">#F5F8FC</item>
+        <item name="android:textColorSecondary">#B6C3D3</item>
         <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.Hubery.BindingDialog</item>
     </style>
 

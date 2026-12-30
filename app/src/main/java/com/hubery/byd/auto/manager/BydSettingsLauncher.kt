@@ -18,9 +18,6 @@ import com.hubery.byd.auto.util.FileLogger
 object BydSettingsLauncher {
     private const val TAG = "BydSettingsLauncher"
 
-    internal const val BYD_DEV_TOOLS_PACKAGE = "com.byd.byddevelopmenttools"
-    internal const val BYD_ADB_SETTINGS_ACTIVITY =
-        "com.byd.byddevelopmenttools.ADBSettingsActivity"
     internal const val BYD_SYSTEM_SETTINGS_PACKAGE = "com.byd.systemsettings"
     internal const val BYD_ACCESSIBILITY_ACTIVITY =
         "com.byd.systemsettings.accessibility.AccessibilityMainActivity"
@@ -28,15 +25,26 @@ object BydSettingsLauncher {
     internal const val BYD_APP_START_ACTIVITY =
         "com.byd.appstartmanagement.frame.AppStartManagement"
 
-    fun openAdbSettings(context: Context): Boolean = startFirstAvailable(
-        context,
-        "ADB 开关",
-        listOf(
-            componentIntent(BYD_DEV_TOOLS_PACKAGE, BYD_ADB_SETTINGS_ACTIVITY),
-            Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS),
-            Intent(Settings.ACTION_SETTINGS)
-        )
-    )
+    /**
+     * 切换 ADB 开关（写 Settings.Global.adb_enabled）。
+     *
+     * BYD 的 ADBSettingsActivity 未导出且只是工厂检测入口，系统开发者选项又要求
+     * 管理员用户，回退到系统设置页同样会失败；因此无 WRITE_SECURE_SETTINGS 或
+     * 写入失败时直接返回 false，不再跳转系统页面。
+     */
+    fun openAdbSettings(context: Context): Boolean {
+        if (!AdbSwitchManager.hasWriteSecureSettings(context)) {
+            FileLogger.w(TAG, "ADB toggle unavailable: missing WRITE_SECURE_SETTINGS")
+            return false
+        }
+        val result = AdbSwitchManager.toggleAdb(context)
+        if (result.ok) {
+            FileLogger.i(TAG, "Toggled ADB via app: enabled=${result.adbEnabled}")
+            return true
+        }
+        FileLogger.w(TAG, "In-app ADB toggle failed: ${result.message}")
+        return false
+    }
 
     fun openAccessibilitySettings(context: Context): Boolean = startFirstAvailable(
         context,

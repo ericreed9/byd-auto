@@ -1,6 +1,8 @@
 package com.hubery.byd.auto.sdk
 
 import android.content.Context
+import com.hubery.byd.auto.bridge.BridgeClient
+import com.hubery.byd.auto.bridge.BridgeDevice
 import com.hubery.byd.auto.util.FileLogger
 
 /**
@@ -37,18 +39,6 @@ class BYDAutoAcDevice(context: Context) {
     fun stop(): Int {
         if (!isAvailable) return -1
         return BYDReflectUtil.callIntMethod(mDevice, "stop", SOURCE_APP)
-    }
-
-    /** 开启后排空调 */
-    fun startRearAc(): Int {
-        if (!isAvailable) return -1
-        return BYDReflectUtil.callIntMethod(mDevice, "startRearAc", SOURCE_APP)
-    }
-
-    /** 关闭后排空调 */
-    fun stopRearAc(): Int {
-        if (!isAvailable) return -1
-        return BYDReflectUtil.callIntMethod(mDevice, "stopRearAc", SOURCE_APP)
     }
 
     /**
@@ -109,6 +99,20 @@ class BYDAutoAcDevice(context: Context) {
     }
 
     /**
+     * 主副驾同步设置温度：先关闭双区独立温控，再以 AREA_MAIN_DEPUTY 写入，
+     * 确保主驾与副驾温度始终一致。
+     * @param value 温度值（摄氏度）
+     * @return 温度设置返回码
+     */
+    fun setSyncTemperature(value: Int): Int {
+        if (!isAvailable) return -1
+        if (getAcTemperatureControlMode() != AC_TEMPCTRL_SEPARATE_OFF) {
+            setAcTemperatureControlMode(AC_TEMPCTRL_SEPARATE_OFF)
+        }
+        return setAcTemperature(AREA_MAIN_DEPUTY, value, SOURCE_APP, TEMP_UNIT_C)
+    }
+
+    /**
      * 设置通风功能状态
      * @param state 0=关闭, 1=开启
      */
@@ -143,24 +147,6 @@ class BYDAutoAcDevice(context: Context) {
     fun setAcMaxCoolingState(state: Int): Int {
         if (!isAvailable) return -1
         return BYDReflectUtil.callIntMethod(mDevice, "setAcMaxCoolingState", state)
-    }
-
-    /** 设置后排空调控制模式 */
-    fun setRearAcControlMode(mode: Int): Int {
-        if (!isAvailable) return -1
-        return BYDReflectUtil.callIntMethod(mDevice, "setRearAcControlMode", SOURCE_APP, mode)
-    }
-
-    /** 设置后排空调风量 */
-    fun setRearAcWindLevel(level: Int): Int {
-        if (!isAvailable) return -1
-        return BYDReflectUtil.callIntMethod(mDevice, "setRearAcWindLevel", SOURCE_APP, level)
-    }
-
-    /** 设置后排空调出风模式 */
-    fun setRearAcWindMode(mode: Int): Int {
-        if (!isAvailable) return -1
-        return BYDReflectUtil.callIntMethod(mDevice, "setRearAcWindMode", SOURCE_APP, mode)
     }
 
     // ==================== 状态获取 ====================
@@ -202,11 +188,6 @@ class BYDAutoAcDevice(context: Context) {
         return BYDReflectUtil.callIntMethod(mDevice, "getAcDefrostState", area)
     }
 
-    fun getRearAcStartState(): Int {
-        if (!isAvailable) return -1
-        return BYDReflectUtil.callIntMethod(mDevice, "getRearAcStartState")
-    }
-
     fun getAcControlMode(): Int {
         if (!isAvailable) return -1
         return BYDReflectUtil.callIntMethod(mDevice, "getAcControlMode")
@@ -222,79 +203,19 @@ class BYDAutoAcDevice(context: Context) {
         return BYDReflectUtil.callIntMethod(mDevice, "getAcMaxCoolingState")
     }
 
+    /**
+     * 后挡除霜硬件配置：
+     * [DEFROST_REAR_NO_FUNC] 无功能，[DEFROST_REAR_HAS_FUNC] 仅后挡除霜，
+     * [DEFROST_REAR_MIRROR_HEATING_HAS_FUNC] 后挡除霜并联动车外后视镜加热。
+     */
+    fun getDefrostRearConfig(): Int {
+        if (!isAvailable) return -1
+        return BYDReflectUtil.callIntMethod(mDevice, "getDefrostRearConfig")
+    }
+
     fun getAcTemperatureControlMode(): Int {
         if (!isAvailable) return -1
         return BYDReflectUtil.callIntMethod(mDevice, "getAcTemperatureControlMode")
-    }
-
-    fun getRearAcControlMode(): Int {
-        if (!isAvailable) return -1
-        return BYDReflectUtil.callIntMethod(mDevice, "getRearAcControlMode")
-    }
-
-    fun getRearAcWindLevel(): Int {
-        if (!isAvailable) return -1
-        return BYDReflectUtil.callIntMethod(mDevice, "getRearAcWindLevel")
-    }
-
-    fun getRearAcWindMode(): Int {
-        if (!isAvailable) return -1
-        return BYDReflectUtil.callIntMethod(mDevice, "getRearAcWindMode")
-    }
-
-    fun getRearAcMaxWindLevel(): Int {
-        if (!isAvailable) return -1
-        return BYDReflectUtil.callIntMethod(mDevice, "getRearAcMaxWindLevel")
-    }
-
-    fun getRearAcLockState(): Int {
-        if (!isAvailable) return -1
-        return BYDReflectUtil.callIntMethod(mDevice, "getRearAcLockState")
-    }
-
-    fun setRearAcLockState(state: Int): Int {
-        if (!isAvailable) return -1
-        return BYDReflectUtil.callIntMethod(mDevice, "setRearAcLockState", state)
-    }
-
-    fun getAcRearPanelLockState(): Int {
-        if (!isAvailable) return -1
-        return BYDReflectUtil.callIntMethod(mDevice, "getAcRearPanelLockState")
-    }
-
-    fun setAcRearPanelLockState(state: Int): Int {
-        if (!isAvailable) return -1
-        return BYDReflectUtil.callIntMethod(mDevice, "setAcRearPanelLockState", state)
-    }
-
-    fun getQuickCleanAirState(): Int {
-        if (!isAvailable) return -1
-        return BYDReflectUtil.callIntMethod(mDevice, "getQuickCleanAirState")
-    }
-
-    fun setQuickCleanAirState(state: Int): Int {
-        if (!isAvailable) return -1
-        return BYDReflectUtil.callIntMethod(mDevice, "setQuickCleanAirState", state)
-    }
-
-    fun getAutoCleanAirState(): Int {
-        if (!isAvailable) return -1
-        return BYDReflectUtil.callIntMethod(mDevice, "getAutoCleanAirState")
-    }
-
-    fun setAutoCleanAirState(state: Int): Int {
-        if (!isAvailable) return -1
-        return BYDReflectUtil.callIntMethod(mDevice, "setAutoCleanAirState", state)
-    }
-
-    fun getHighTempAntivirusState(): Int {
-        if (!isAvailable) return -1
-        return BYDReflectUtil.callIntMethod(mDevice, "getHighTempAntivirusState")
-    }
-
-    fun getHighTempAntivirusCountDown(): Int {
-        if (!isAvailable) return -1
-        return BYDReflectUtil.callIntMethod(mDevice, "getHighTempAntivirusCountDown")
     }
 
     fun getAcRemoteCtrlTime(): Int {
@@ -317,21 +238,10 @@ class BYDAutoAcDevice(context: Context) {
      */
     fun registerListener(context: Context, callback: BYDEventListener.OnBYDEventCallback): Boolean {
         if (!isAvailable) return false
-        // 优先尝试 bydservice，其次尝试 framework 内置的 android.hardware
-        val listenerClassNames = arrayOf(
-            "bydservice.android.hardware.bydauto.ac.AbsBYDAutoAcListener",
-            "bydservice.android.hardware.IBYDAutoListener",
-            "android.hardware.bydauto.ac.AbsBYDAutoAcListener",
-            "android.hardware.IBYDAutoListener"
-        )
-        for (lcn in listenerClassNames) {
-            val proxy = BYDEventListener.createProxy(context, lcn, callback) ?: continue
-            if (BYDReflectUtil.registerListener(mDevice, proxy, lcn)) {
-                FileLogger.i(TAG, "registerListener OK via $lcn")
-                return true
-            }
+        val target = mDevice
+        if (target is BridgeDevice) {
+            return BridgeClient.registerListener(target, callback)
         }
-        FileLogger.e(TAG, "registerListener FAILED: no suitable listener class found")
         return false
     }
 
@@ -376,23 +286,6 @@ class BYDAutoAcDevice(context: Context) {
         const val AC_VENTILATION_OFF = 0
         const val AC_VENTILATION_ON = 1
 
-        /** 后排按键锁 */
-        const val AC_REAR_LOCK_OFF = 0
-        const val AC_REAR_LOCK_ON = 1
-        const val AC_REAR_PANEL_LOCK_LOCKED = 1
-        const val AC_REAR_PANEL_LOCK_UNLOCKED = 2
-
-        /** 绿净 / 净化 */
-        const val AUTO_CLEAN_AIR_ON = 1
-        const val AUTO_CLEAN_AIR_OFF = 2
-        const val QUICK_CLEAN_OPEN = 1
-        const val QUICK_CLEAN_CLOSE = 2
-        const val GET_QUICK_CLEAN_BEGIN = 1
-
-        /** 后排最大风量 */
-        const val REAR_AC_MAX_WINDLEVEL_4 = 1
-        const val REAR_AC_MAX_WINDLEVEL_7 = 2
-
         /** 温度范围与单位 */
         const val TEMP_MIN_C = 17
         const val TEMP_MAX_C = 33
@@ -415,12 +308,17 @@ class BYDAutoAcDevice(context: Context) {
         const val AREA_MAIN_DEPUTY = 0 // 主副驾同控
         const val AREA_DRIVER = 1 // 主驾 (原错误认为0)
         const val AREA_PASSENGER = 2 // 副驾 (原错误认为1)
-        const val AREA_REAR = 3 // 后排
         const val AREA_OUT = 4 // 车外温度
 
         /** 除霜区域 */
         const val AC_DEFROST_FRONT = 1 // 前除霜
-        const val AC_DEFROST_REAR = 2 // 后除霜
+        const val AC_DEFROST_REAR = 2 // 后除霜（与车外后视镜加热联动）
+
+        /** 后挡除霜硬件配置（getDefrostRearConfig 返回值） */
+        const val DEFROST_REAR_NO_FUNC = 0
+        const val DEFROST_REAR_HAS_FUNC = 1
+        const val DEFROST_REAR_MIRROR_HEATING_HAS_FUNC = 2
+        const val DEFROST_REAR_DEFAULT = 3
 
         /** 操作来源 */
         const val SOURCE_APP = 1

@@ -12,16 +12,21 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.BufferedOutputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.SimpleDateFormat
+import java.util.Base64
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
-import java.util.UUID
 import java.util.concurrent.TimeUnit
+import java.util.zip.GZIPInputStream
+import java.util.zip.GZIPOutputStream
 import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
 import java.util.zip.ZipOutputStream
 import kotlin.coroutines.coroutineContext
 
@@ -32,12 +37,23 @@ sealed interface DiagnosticUploadResult {
 
 object DiagnosticReportManager {
     private const val TAG = "DiagnosticReportManager"
-    private val UPLOAD_URL = BuildConfig.DIAGNOSTIC_UPLOAD_URL
+    private const val GIST_ENDPOINT = "https://api.github.com/gists"
     private const val CONNECT_TIMEOUT_MS = 10_000
     private const val READ_TIMEOUT_MS = 60_000
+    private const val GIST_MAX_FILE_CHARS = 900_000
+    private const val GIST_MAX_TOTAL_CHARS = 6_000_000
+    private const val GIST_MAX_SOURCE_BYTES_PER_ENTRY = 4L * 1024L * 1024L
+    private const val GIST_MAX_BODY_BYTES = 12L * 1024L * 1024L
     private const val MAX_SOURCE_BYTES = 16L * 1024L * 1024L
     private const val MAX_SINGLE_TEXT_BYTES = 4L * 1024L * 1024L
     private const val RECENT_FILE_AGE_MS = 10L * 24L * 60L * 60L * 1000L
+    // logcat 抓取最近 N 分钟的全系统日志（不限本进程 pid），覆盖锁车/重启/无障碍绑定等系统事件
+    internal const val LOGCAT_RECENT_MINUTES = 10
+    internal const val LOGCAT_MAX_LINES = 120_000
+    private const val LOGCAT_READ_MAX_BYTES = 16L * 1024L * 1024L
+    private const val LOGCAT_MAX_BYTES = 3L * 1024L * 1024L
+    private val LOGCAT_TIME_PREFIX =
+        Regex("^(\\d{2})-(\\d{2}) (\\d{2}):(\\d{2}):(\\d{2})\\.(\\d{3})")
 
     suspend fun createAndUpload(
         context: Context,
@@ -132,12 +148,12 @@ object DiagnosticReportManager {
     }
 
     private fun buildBindingSummary(context: Context): String {
-        val mappings = BluetoothKeyManager.getMappings().toSortedMap()
+        val mappings = KeyBindingManager.getMappings().toSortedMap()
         return buildString {
             appendLine("mappingCount=${mappings.size}")
             mappings.forEach { (mappingKey, commandId) ->
                 val packageName = if (commandId == 100) {
-                    BluetoothKeyManager.getMappedPackage(context, mappingKey)
+                    KeyBindingManager.getMappedPackage(context, mappingKey)
                 } else {
                     ""
                 }
@@ -161,31 +177,120 @@ object DiagnosticReportManager {
                 "-d",
                 "-v",
                 "threadtime",
-                "--pid=${Process.myPid()}",
                 "-t",
-                "2000"
+                LOGCAT_MAX_LINES.toString()
             )
                 .redirectErrorStream(true)
                 .start()
-            val output = process.inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
-                val result = StringBuilder()
+            val lines = process.inputStream.bufferedReader(Charsets.UTF_8).useLines { seq ->
+                val result = ArrayList<String>()
                 var totalBytes = 0L
-                while (true) {
-                    val line = reader.readLine() ?: break
-                    val redacted = redact(line)
+                for (raw in seq) {
+                    val redacted = redact(raw)
                     val lineBytes = redacted.toByteArray(Charsets.UTF_8).size + 1
-                    if (totalBytes + lineBytes > MAX_SINGLE_TEXT_BYTES) break
-                    result.appendLine(redacted)
+                    // 读阶段只做内存上限保护，真正的「最近 N 分钟 + 保留尾部」在窗口过滤里完成
+                    if (totalBytes + lineBytes > LOGCAT_READ_MAX_BYTES) break
+                    result.add(redacted)
                     totalBytes += lineBytes
                 }
-                result.toString()
+                result
             }
-            if (!process.waitFor(3, TimeUnit.SECONDS)) {
+            if (!process.waitFor(5, TimeUnit.SECONDS)) {
                 process.destroy()
             }
-            output
+            keepRecentLogcat(
+                lines = lines,
+                nowMillis = System.currentTimeMillis(),
+                recentMinutes = LOGCAT_RECENT_MINUTES,
+                maxBytes = LOGCAT_MAX_BYTES
+            )
         } catch (error: Exception) {
             "logcatUnavailable=${error.javaClass.simpleName}:${error.message}"
+        }
+    }
+
+    /**
+     * 只保留最近 [recentMinutes] 分钟的 logcat 行，并在 [maxBytes] 预算内保留最新的尾部。
+     * 无法解析 threadtime 时间戳的行（如 "--------- beginning of main"）原样保留。
+     */
+    internal fun keepRecentLogcat(
+        lines: List<String>,
+        nowMillis: Long,
+        recentMinutes: Int,
+        maxBytes: Long
+    ): String {
+        val windowMs = recentMinutes * 60_000L
+        val kept = ArrayList<String>()
+        for (line in lines) {
+            val timestamp = parseThreadTimeMillis(line, nowMillis)
+            if (timestamp == null) {
+                kept += line
+                continue
+            }
+            val delta = nowMillis - timestamp
+            if (delta in -60_000L..windowMs) {
+                kept += line
+            }
+        }
+        if (kept.isEmpty()) return ""
+
+        var totalBytes = 0L
+        var start = kept.size
+        while (start > 0) {
+            val lineBytes = kept[start - 1].toByteArray(Charsets.UTF_8).size + 1
+            if (totalBytes + lineBytes > maxBytes) break
+            totalBytes += lineBytes
+            start--
+        }
+        val truncated = start > 0
+        return buildString {
+            if (truncated) {
+                appendLine("...(logcat truncated to tail, recent ${recentMinutes}min)")
+            }
+            for (i in start until kept.size) {
+                appendLine(kept[i])
+            }
+        }
+    }
+
+    private fun parseThreadTimeMillis(line: String, nowMillis: Long): Long? {
+        val match = LOGCAT_TIME_PREFIX.find(line) ?: return null
+        val month = match.groupValues[1].toIntOrNull() ?: return null
+        val day = match.groupValues[2].toIntOrNull() ?: return null
+        val hour = match.groupValues[3].toIntOrNull() ?: return null
+        val minute = match.groupValues[4].toIntOrNull() ?: return null
+        val second = match.groupValues[5].toIntOrNull() ?: return null
+        val millis = match.groupValues[6].toIntOrNull() ?: return null
+        val now = Calendar.getInstance().apply { timeInMillis = nowMillis }
+        val cal = Calendar.getInstance().apply {
+            set(now.get(Calendar.YEAR), month - 1, day, hour, minute, second)
+            set(Calendar.MILLISECOND, millis)
+        }
+        var ts = cal.timeInMillis
+        // 跨年：12-31 的日志在以 01-01 为「今天」解析时会落在未来约 1 年，回退一年
+        if (ts - nowMillis > 180L * 24L * 60L * 60L * 1000L) {
+            cal.add(Calendar.YEAR, -1)
+            ts = cal.timeInMillis
+        }
+        return ts
+    }
+
+    /** gzip + Base64，用于把完整日志压缩后作为 gist 文本文件上传（Gist 仅接受文本）。 */
+    internal fun gzipBase64(text: String): String {
+        val output = ByteArrayOutputStream()
+        GZIPOutputStream(output).use { gzip ->
+            gzip.write(text.toByteArray(Charsets.UTF_8))
+        }
+        return Base64.getEncoder().encodeToString(output.toByteArray())
+    }
+
+    /** 若压缩结果超过单文件字符上限，逐步丢弃最旧内容再压，保证完整 gzip 可解压。 */
+    internal fun gzipBase64Bounded(text: String, maxChars: Int): String {
+        var content = text
+        while (true) {
+            val encoded = gzipBase64(content)
+            if (encoded.length <= maxChars || content.length < 1024) return encoded
+            content = content.takeLast(content.length * 9 / 10)
         }
     }
 
@@ -217,23 +322,37 @@ object DiagnosticReportManager {
         archive: File,
         reason: String
     ): DiagnosticUploadResult {
-        if (UPLOAD_URL.isBlank()) {
-            throw IOException("未配置诊断上传地址")
+        val token = BuildConfig.DIAGNOSTIC_UPLOAD_TOKEN.trim()
+        if (token.isEmpty()) {
+            throw IOException("未配置 GitHub Token（local.properties 中 diagnostic.upload.token）")
         }
-        val boundary = "----HuberyDiagnostic${UUID.randomUUID().toString().replace("-", "")}"
-        val connection = (URL(UPLOAD_URL).openConnection() as HttpURLConnection).apply {
+        val files = buildGistFiles(archive)
+        val description =
+            "BydAuto 诊断日志 · ${Build.MANUFACTURER} ${Build.MODEL} · " +
+                "v${BuildConfig.VERSION_NAME} · $reason · " +
+                "logcat 最近${LOGCAT_RECENT_MINUTES}分钟(全系统)，" +
+                "runtime__logcat.txt.gz.base64 解压: base64 -d | gunzip"
+        val payload = JSONObject()
+            .put("description", description)
+            .put("public", false)
+            .put("files", files)
+            .toString()
+        val bytes = payload.toByteArray(Charsets.UTF_8)
+        if (bytes.size > GIST_MAX_BODY_BYTES) {
+            throw IOException("诊断日志过大，无法上传到 GitHub Gist")
+        }
+
+        val connection = (URL(GIST_ENDPOINT).openConnection() as HttpURLConnection).apply {
             connectTimeout = CONNECT_TIMEOUT_MS
             readTimeout = READ_TIMEOUT_MS
             requestMethod = "POST"
             doOutput = true
             useCaches = false
             instanceFollowRedirects = false
-            setChunkedStreamingMode(128 * 1024)
-            setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
-            setRequestProperty("Accept", "application/json")
-            if (BuildConfig.DIAGNOSTIC_UPLOAD_TOKEN.isNotBlank()) {
-                setRequestProperty("X-Diagnostic-Token", BuildConfig.DIAGNOSTIC_UPLOAD_TOKEN)
-            }
+            setRequestProperty("Authorization", "Bearer $token")
+            setRequestProperty("Accept", "application/vnd.github+json")
+            setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+            setRequestProperty("Content-Type", "application/json; charset=utf-8")
             setRequestProperty(
                 "User-Agent",
                 "HuberyBYDAuto/${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
@@ -241,75 +360,115 @@ object DiagnosticReportManager {
         }
 
         try {
-            BufferedOutputStream(connection.outputStream, 128 * 1024).use { output ->
-                fun writeText(value: String) {
-                    output.write(value.toByteArray(Charsets.UTF_8))
-                }
-
-                val fields = linkedMapOf(
-                    "packageName" to BuildConfig.APPLICATION_ID,
-                    "installId" to AppDiagnostics.installId(context),
-                    "versionCode" to BuildConfig.VERSION_CODE.toString(),
-                    "versionName" to BuildConfig.VERSION_NAME,
-                    "manufacturer" to Build.MANUFACTURER,
-                    "model" to Build.MODEL,
-                    "sdkInt" to Build.VERSION.SDK_INT.toString(),
-                    "reason" to reason
-                )
-                fields.forEach { (name, value) ->
-                    writeText("--$boundary\r\n")
-                    writeText("Content-Disposition: form-data; name=\"$name\"\r\n\r\n")
-                    writeText(value.replace("\r", " ").replace("\n", " "))
-                    writeText("\r\n")
-                }
-
-                writeText("--$boundary\r\n")
-                writeText(
-                    "Content-Disposition: form-data; name=\"diagnostic\"; " +
-                        "filename=\"${archive.name}\"\r\n"
-                )
-                writeText("Content-Type: application/zip\r\n\r\n")
-                archive.inputStream().buffered(128 * 1024).use { input ->
-                    val buffer = ByteArray(128 * 1024)
-                    while (true) {
-                        coroutineContext.ensureActive()
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        output.write(buffer, 0, count)
-                    }
-                }
-                writeText("\r\n--$boundary--\r\n")
+            connection.outputStream.use { output ->
+                output.write(bytes)
+                output.flush()
             }
-
             val responseCode = connection.responseCode
             val stream = if (responseCode in 200..299) {
                 connection.inputStream
             } else {
                 connection.errorStream
             }
-            val responseBody = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }
+            val responseBody = stream
+                ?.bufferedReader(Charsets.UTF_8)
+                ?.use { it.readText() }
                 .orEmpty()
-            if (responseCode != HttpURLConnection.HTTP_CREATED) {
-                val serverMessage = runCatching {
+            if (responseCode != HttpURLConnection.HTTP_CREATED &&
+                responseCode != HttpURLConnection.HTTP_OK
+            ) {
+                val message = runCatching {
                     JSONObject(responseBody).optString("message")
-                }.getOrNull()
+                }.getOrNull().orEmpty().trim()
                 throw IOException(
-                    serverMessage?.takeIf { it.isNotBlank() }
-                        ?: "服务器返回 $responseCode"
+                    when (responseCode) {
+                        401 -> "GitHub Token 无效或已过期"
+                        403 -> message.takeIf { it.isNotEmpty() }?.let {
+                            "GitHub 拒绝上传：$it"
+                        } ?: "GitHub 拒绝上传（Token 缺少 gist 权限或触发限流）"
+                        422 -> message.takeIf { it.isNotEmpty() } ?: "诊断内容被 GitHub 拒绝"
+                        else -> message.takeIf { it.isNotEmpty() } ?: "GitHub 返回 $responseCode"
+                    }
                 )
             }
-            val payload = JSONObject(responseBody)
-            if (payload.optInt("code", -1) != 0) {
-                throw IOException(payload.optString("message", "服务器拒绝诊断日志"))
+            val payloadJson = JSONObject(responseBody)
+            val gistId = payloadJson.optString("id").ifBlank {
+                payloadJson.optString("html_url")
             }
-            val reportId = payload.getString("reportId")
-            FileLogger.i(TAG, "Diagnostic upload succeeded reportId=$reportId")
+            if (gistId.isBlank()) {
+                throw IOException("GitHub 未返回 Gist 编号")
+            }
+            val htmlUrl = payloadJson.optString("html_url").ifBlank { gistId }
+            FileLogger.i(TAG, "Diagnostic upload succeeded gist=$htmlUrl")
             return DiagnosticUploadResult.Success(
-                reportId = reportId,
-                uploadedAt = payload.optString("uploadedAt", isoTimestamp())
+                reportId = gistId,
+                uploadedAt = payloadJson.optString("updated_at").ifBlank { isoTimestamp() }
             )
         } finally {
             connection.disconnect()
+        }
+    }
+
+    private fun buildGistFiles(archive: File): JSONObject {
+        val files = JSONObject()
+        var totalChars = 0
+        ZipFile(archive).use { zip ->
+            val entries = zip.entries().asSequence()
+                .filter { !it.isDirectory }
+                .sortedBy { it.name }
+                .toList()
+            for (entry in entries) {
+                if (totalChars >= GIST_MAX_TOTAL_CHARS) break
+                val limit = minOf(
+                    GIST_MAX_FILE_CHARS.toLong(),
+                    (GIST_MAX_TOTAL_CHARS - totalChars).toLong(),
+                    GIST_MAX_SOURCE_BYTES_PER_ENTRY
+                ).toInt()
+                val text = readZipEntryText(zip, entry, limit)
+                val fileName = entry.name.replace("/", "__").ifBlank { "content.txt" }
+                files.put(
+                    fileName,
+                    JSONObject().put("content", text.ifEmpty { "(empty)" })
+                )
+                totalChars += text.length
+                // 明文 logcat 可能受单文件字符上限截断，附一份完整 gzip+Base64 压缩副本
+                if (entry.name == "runtime/logcat.txt") {
+                    val full = readZipEntryText(zip, entry, MAX_SINGLE_TEXT_BYTES.toInt())
+                    val compressed = gzipBase64Bounded(full, GIST_MAX_FILE_CHARS)
+                    if (compressed.isNotEmpty()) {
+                        files.put(
+                            "runtime__logcat.txt.gz.base64",
+                            JSONObject().put("content", compressed)
+                        )
+                        totalChars += compressed.length
+                    }
+                }
+            }
+        }
+        if (files.length() == 0) {
+            files.put("diagnostic.txt", JSONObject().put("content", "(empty diagnostic archive)"))
+        }
+        return files
+    }
+
+    private fun readZipEntryText(zip: ZipFile, entry: ZipEntry, maxChars: Int): String {
+        return zip.getInputStream(entry).bufferedReader(Charsets.UTF_8).use { reader ->
+            val builder = StringBuilder()
+            val buffer = CharArray(8192)
+            while (builder.length < maxChars) {
+                val want = minOf(buffer.size, maxChars - builder.length)
+                val read = reader.read(buffer, 0, want)
+                if (read < 0) break
+                builder.append(buffer, 0, read)
+            }
+            val truncated = reader.read() >= 0
+            if (truncated) {
+                val marker = "…(truncated, showing tail)\n"
+                val budget = maxOf(0, maxChars - marker.length)
+                marker + builder.toString().takeLast(budget)
+            } else {
+                builder.toString()
+            }
         }
     }
 

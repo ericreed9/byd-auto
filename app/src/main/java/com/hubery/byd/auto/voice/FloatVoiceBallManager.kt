@@ -36,6 +36,7 @@ object FloatVoiceBallManager {
     private const val NAV_CLEARANCE_DP = 2
     private const val IDLE_ALPHA = 0.94f
     private const val ACTIVE_ALPHA = 1.0f
+    private const val REENSURE_DELAY_MS = 800L
 
     private val handler = Handler(Looper.getMainLooper())
     private var windowManager: WindowManager? = null
@@ -45,10 +46,19 @@ object FloatVoiceBallManager {
     private var pulseAnimator: ObjectAnimator? = null
     private var snapAnimator: ValueAnimator? = null
     private var lastRenderedState: VoiceSessionState? = null
+    private var lastContext: Context? = null
+    private var suppressDetachHandling = false
+
+    private val reensureRunnable = Runnable {
+        lastContext?.let { ensureShown(it) }
+    }
 
     @Volatile
     var isShowing: Boolean = false
         private set
+
+    val isAttached: Boolean
+        get() = isShowing && ballView?.parent != null
 
     fun ensureShown(context: Context) {
         val ctx = context.applicationContext
@@ -56,14 +66,24 @@ object FloatVoiceBallManager {
             handler.post { ensureShown(ctx) }
             return
         }
+        lastContext = ctx
         val config = VoiceAssistantConfigStore.load(ctx)
         if (!config.showFloatingBall) {
             hide()
             return
         }
         if (!Settings.canDrawOverlays(ctx)) {
+            if (isShowing) hide()
             return
         }
+        if (isShowing) {
+            val view = ballView
+            if (view != null && view.parent != null) return
+            // WindowManager 已把窗口移除（例如系统清理悬浮窗/进程内窗口丢失），重建视图
+            FileLogger.w(TAG, "Floating voice ball lost window attachment; rebuilding")
+            resetStateWithoutRemove()
+        }
+        handler.removeCallbacks(reensureRunnable)
         show(ctx)
     }
 
@@ -134,8 +154,23 @@ object FloatVoiceBallManager {
             }
 
             container.setOnTouchListener(createDragTouchListener(ctx, params, ballSizePx, edgeMarginPx))
+            container.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) = Unit
+                override fun onViewDetachedFromWindow(v: View) {
+                    if (suppressDetachHandling || ballView !== v) return
+                    FileLogger.w(TAG, "Floating voice ball detached from window; scheduling reattach")
+                    isShowing = false
+                    clearReferences()
+                    handler.removeCallbacks(reensureRunnable)
+                    val ctxRef = lastContext
+                    if (ctxRef != null) {
+                        handler.postDelayed(reensureRunnable, REENSURE_DELAY_MS)
+                    }
+                }
+            })
 
             val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
+            handler.removeCallbacks(reensureRunnable)
             wm.addView(container, params)
             windowManager = wm
             ballView = container
@@ -159,13 +194,32 @@ object FloatVoiceBallManager {
         snapAnimator?.cancel()
         snapAnimator = null
         stopPulse()
-        val view = ballView
-        if (view != null && view.parent != null) {
-            runCatching { windowManager?.removeViewImmediate(view) }
-                .onFailure { runCatching { windowManager?.removeView(view) } }
+        handler.removeCallbacks(reensureRunnable)
+        suppressDetachHandling = true
+        try {
+            val view = ballView
+            if (view != null && view.parent != null) {
+                runCatching { windowManager?.removeViewImmediate(view) }
+                    .onFailure { runCatching { windowManager?.removeView(view) } }
+            }
+        } finally {
+            suppressDetachHandling = false
         }
         isShowing = false
         clearReferences()
+    }
+
+    private fun resetStateWithoutRemove() {
+        snapAnimator?.cancel()
+        snapAnimator = null
+        stopPulse()
+        suppressDetachHandling = true
+        try {
+            clearReferences()
+        } finally {
+            suppressDetachHandling = false
+        }
+        isShowing = false
     }
 
     fun updateState(state: VoiceSessionState) {

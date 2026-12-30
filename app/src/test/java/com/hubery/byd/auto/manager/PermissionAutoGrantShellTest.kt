@@ -9,32 +9,39 @@ class PermissionAutoGrantShellTest {
     private val pkg = "com.hubery.byd.auto"
 
     @Test
-    fun `android 10 grants include storage and secure settings without android 12 bluetooth`() {
-        val commands = PermissionAutoGrantShell.buildRuntimePermissionGrants(pkg, sdkInt = 29)
+    fun `silent grants only include write secure settings on all api levels`() {
+        listOf(28, 29, 30, 33, 34).forEach { sdk ->
+            val commands = PermissionAutoGrantShell.buildSilentGrantCommands(pkg, sdkInt = sdk)
 
-        assertTrue(commands.contains("pm grant $pkg android.permission.WRITE_SECURE_SETTINGS"))
-        assertTrue(commands.contains("pm grant $pkg android.permission.ACCESS_FINE_LOCATION"))
-        assertTrue(commands.contains("pm grant $pkg android.permission.READ_LOGS"))
-        assertTrue(commands.contains("pm grant $pkg android.permission.RECORD_AUDIO"))
-        assertTrue(commands.contains("pm grant $pkg android.permission.READ_EXTERNAL_STORAGE"))
-        assertTrue(commands.contains("pm grant $pkg android.permission.WRITE_EXTERNAL_STORAGE"))
-        assertFalse(commands.any { it.contains("BLUETOOTH_SCAN") })
-        assertFalse(commands.any { it.contains("BLUETOOTH_CONNECT") })
-        assertFalse(commands.any { it.contains("BLUETOOTH_ADVERTISE") })
+            assertTrue(commands.contains("pm grant $pkg android.permission.WRITE_SECURE_SETTINGS"))
+            assertFalse(commands.any { it.contains("ACCESS_FINE_LOCATION") })
+            assertFalse(commands.any { it.contains("RECORD_AUDIO") })
+            assertFalse(commands.any { it.contains("READ_LOGS") })
+            assertFalse(commands.any { it.contains("READ_EXTERNAL_STORAGE") })
+            assertFalse(commands.any { it.contains("WRITE_EXTERNAL_STORAGE") })
+            assertFalse(commands.any { it.contains("BLUETOOTH_SCAN") })
+            assertFalse(commands.any { it.contains("BLUETOOTH_CONNECT") })
+            assertFalse(commands.any { it.contains("BLUETOOTH_ADVERTISE") })
+        }
     }
 
     @Test
-    fun `android 12 plus grants include bluetooth runtime permissions and omit legacy storage`() {
-        val commands = PermissionAutoGrantShell.buildRuntimePermissionGrants(pkg, sdkInt = 34)
-
-        assertTrue(commands.contains("pm grant $pkg android.permission.WRITE_SECURE_SETTINGS"))
-        assertTrue(commands.contains("pm grant $pkg android.permission.ACCESS_FINE_LOCATION"))
-        assertTrue(commands.contains("pm grant $pkg android.permission.READ_LOGS"))
-        assertTrue(commands.contains("pm grant $pkg android.permission.RECORD_AUDIO"))
-        assertTrue(commands.contains("pm grant $pkg android.permission.BLUETOOTH_SCAN"))
-        assertTrue(commands.contains("pm grant $pkg android.permission.BLUETOOTH_CONNECT"))
-        assertTrue(commands.contains("pm grant $pkg android.permission.BLUETOOTH_ADVERTISE"))
-        assertFalse(commands.any { it.contains("WRITE_EXTERNAL_STORAGE") })
+    fun `gid changing permissions are never silently granted`() {
+        // 这些权限的 pm grant/revoke 会触发 Android 13 "changed gids" 杀进程，
+        // 首次安装会把向导腰斩、初始化停在半路，必须走系统运行时权限弹窗。
+        val gidChanging = listOf(
+            "android.permission.ACCESS_FINE_LOCATION",
+            "android.permission.RECORD_AUDIO",
+            "android.permission.READ_LOGS",
+            "android.permission.READ_EXTERNAL_STORAGE",
+            "android.permission.WRITE_EXTERNAL_STORAGE"
+        )
+        listOf(28, 29, 30, 33, 34).forEach { sdk ->
+            val permissions = PermissionAutoGrantShell.getSilentGrantPermissions(sdk)
+            gidChanging.forEach { permission ->
+                assertFalse("SDK $sdk must not silently grant $permission", permissions.contains(permission))
+            }
+        }
     }
 
     @Test
@@ -53,7 +60,7 @@ class PermissionAutoGrantShellTest {
 
     @Test(expected = IllegalArgumentException::class)
     fun `rejects unsafe package name`() {
-        PermissionAutoGrantShell.buildRuntimePermissionGrants("com.bad;rm -rf /", 29)
+        PermissionAutoGrantShell.buildSilentGrantCommands("com.bad;rm -rf /", 29)
     }
 
     @Test

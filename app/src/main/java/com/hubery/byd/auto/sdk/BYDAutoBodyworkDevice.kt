@@ -1,6 +1,8 @@
 package com.hubery.byd.auto.sdk
 
 import android.content.Context
+import com.hubery.byd.auto.bridge.BridgeClient
+import com.hubery.byd.auto.bridge.BridgeDevice
 import com.hubery.byd.auto.util.FileLogger
 
 /**
@@ -34,6 +36,30 @@ class BYDAutoBodyworkDevice(context: Context) {
     }
 
     /** 获取报警状态 */
+    /** 读取车窗/天窗状态：1 主驾、2 副驾、3 左后、4 右后、5 天窗 */
+    fun getWindowState(area: Int): Int {
+        if (!isAvailable) return -1
+        return BYDReflectUtil.callIntMethod(mDevice, "getWindowState", area)
+    }
+
+    /** 读取车窗/天窗开度百分比（0~100，-1 表示不可用） */
+    fun getWindowOpenPercent(area: Int): Int {
+        if (!isAvailable) return -1
+        return BYDReflectUtil.callIntMethod(mDevice, "getWindowOpenPercent", area)
+    }
+
+    /** 读取天窗运行状态：1 停止、2 起翘、3 打开、4 关闭 */
+    fun getSunroofState(): Int {
+        if (!isAvailable) return -1
+        return BYDReflectUtil.callIntMethod(mDevice, "getSunroofState")
+    }
+
+    /** 读取天窗位置：1 全开、2 全关、3 半开、4 停止、5 起翘、6 舒适 */
+    fun getSunroofPosition(): Int {
+        if (!isAvailable) return -1
+        return BYDReflectUtil.callIntMethod(mDevice, "getSunroofPosition")
+    }
+
     fun getAlarmState(): Int {
         if (!isAvailable) return -1
         return BYDReflectUtil.callIntMethod(mDevice, "getAlarmState")
@@ -142,12 +168,6 @@ class BYDAutoBodyworkDevice(context: Context) {
         return BYDReflectUtil.callIntMethod(mDevice, "voiceCtlMoonRoof", command)
     }
 
-    /** 按开合百分比控制天窗遮阳帘，254 表示停止 */
-    fun setSunshadeState(state: Int): Int {
-        if (!isAvailable) return -1
-        return BYDReflectUtil.callIntMethod(mDevice, "setSunshadeState", state)
-    }
-
     /** 获取车型名称编码 */
     fun getAutoModelName(): Int {
         if (!isAvailable) return -1
@@ -188,20 +208,10 @@ class BYDAutoBodyworkDevice(context: Context) {
      */
     fun registerListener(callback: BYDEventListener.OnBYDEventCallback, context: Context): Boolean {
         if (!isAvailable) return false
-        val listenerClassNames = arrayOf(
-            "bydservice.android.hardware.bydauto.bodywork.AbsBYDAutoBodyworkListener",
-            "bydservice.android.hardware.IBYDAutoListener",
-            "android.hardware.bydauto.bodywork.AbsBYDAutoBodyworkListener",
-            "android.hardware.IBYDAutoListener"
-        )
-        for (lcn in listenerClassNames) {
-            val proxy = BYDEventListener.createProxy(context, lcn, callback) ?: continue
-            if (BYDReflectUtil.registerListener(mDevice, proxy, lcn)) {
-                FileLogger.i(TAG, "registerListener OK via $lcn")
-                return true
-            }
+        val target = mDevice
+        if (target is BridgeDevice) {
+            return BridgeClient.registerListener(target, callback)
         }
-        FileLogger.e(TAG, "registerListener FAILED: no suitable listener class found")
         return false
     }
 
@@ -230,6 +240,16 @@ class BYDAutoBodyworkDevice(context: Context) {
         const val WINDOW_PASSENGER = 2
         const val WINDOW_REAR_LEFT = 3
         const val WINDOW_REAR_RIGHT = 4
+        /** getWindowState / getWindowOpenPercent 的天窗区域 */
+        const val WINDOW_MOON_ROOF = 5
+
+        /** getWindowState 返回值 */
+        const val WINDOW_STATE_INVALID = 0
+        const val WINDOW_STATE_OPEN_FULL = 1
+        const val WINDOW_STATE_CLOSE = 2
+        const val WINDOW_STATE_STOP = 3
+        const val WINDOW_STATE_OPEN_HALF = 4
+        const val WINDOW_STATE_VENTILATE = 5
 
         /** 0 代表该车窗不参与本次批量控制 */
         const val WINDOW_UNCHANGED = 0
@@ -239,7 +259,7 @@ class BYDAutoBodyworkDevice(context: Context) {
         const val WINDOW_OPEN_HALF = 4
         const val WINDOW_VENTILATE = 5
 
-        // ==================== 天窗与遮阳帘动作 ====================
+        // ==================== 天窗动作 ====================
 
         const val MOON_ROOF_OPEN = 1
         const val MOON_ROOF_CLOSE = 2
@@ -247,9 +267,27 @@ class BYDAutoBodyworkDevice(context: Context) {
         const val MOON_ROOF_STOP = 4
         const val MOON_ROOF_VENTILATE = 5
 
-        const val SUNSHADE_CLOSE = 0
-        const val SUNSHADE_OPEN_HALF = 50
-        const val SUNSHADE_OPEN = 100
-        const val SUNSHADE_STOP = 254
+        // ==================== 天窗状态回读常量 ====================
+
+        const val SUNROOF_STATE_STOP = 1
+        const val SUNROOF_STATE_TILT_UP = 2
+        const val SUNROOF_STATE_OPEN = 3
+        const val SUNROOF_STATE_CLOSE = 4
+
+        const val SUNROOF_POSITION_FULL_OPEN = 1
+        const val SUNROOF_POSITION_FULL_CLOSE = 2
+        const val SUNROOF_POSITION_HALF_OPEN = 3
+        const val SUNROOF_POSITION_STOP = 4
+        const val SUNROOF_POSITION_TILT_UP = 5
+        const val SUNROOF_POSITION_COMFORTABLE = 6
+
+        const val MOON_ROOF_CONFIG_NONE = 0
+        const val MOON_ROOF_CONFIG_SUNSHADE = 1
+        const val MOON_ROOF_CONFIG_SUNSHADE_PANEL = 2
+        const val MOON_ROOF_CONFIG_ANTI_PINCH = 3
+        const val MOON_ROOF_CONFIG_ELECTRIC = 4
+        const val MOON_ROOF_CONFIG_NO_SKYLIGHT = 5
+        const val MOON_ROOF_CONFIG_OUTWARD_SUNSHADE = 6
+        const val MOON_ROOF_CONFIG_OUTWARD_SUNSHADE_REAR = 7
     }
 }

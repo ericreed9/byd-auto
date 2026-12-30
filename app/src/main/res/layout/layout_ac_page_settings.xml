@@ -292,84 +292,8 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- 6. 后排面板自动锁屏：关闭 / 5秒 / 8秒 / 15秒 -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="48dp"
-            android:layout_marginBottom="6dp"
-            android:background="@drawable/bg_ac_section_card"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="16dp"
-            android:paddingEnd="14dp">
 
-            <TextView
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="后排面板自动锁屏"
-                android:textColor="#E2ECF6"
-                android:textSize="14sp"
-                android:textStyle="bold" />
-
-            <LinearLayout
-                android:layout_width="300dp"
-                android:layout_height="34dp"
-                android:background="@drawable/bg_ac_segment_track"
-                android:orientation="horizontal"
-                android:padding="3dp">
-
-                <TextView
-                    android:id="@+id/btn_set_rear_lock_0"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:text="关闭"
-                    android:textColor="#90A4B8"
-                    android:textSize="12sp" />
-
-                <TextView
-                    android:id="@+id/btn_set_rear_lock_5"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:text="5秒"
-                    android:textColor="#90A4B8"
-                    android:textSize="12sp" />
-
-                <TextView
-                    android:id="@+id/btn_set_rear_lock_8"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:text="8秒"
-                    android:textColor="#90A4B8"
-                    android:textSize="12sp" />
-
-                <TextView
-                    android:id="@+id/btn_set_rear_lock_15"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_weight="1"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center"
-                    android:text="15秒"
-                    android:textColor="#90A4B8"
-                    android:textSize="12sp" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <!-- 7. 远程空调时长：10分 / 15分 / 20分 / 25分 / 30分 -->
+        <!-- 6. 远程空调时长：10分 / 15分 / 20分 / 25分 / 30分 -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="48dp"

@@ -367,6 +367,12 @@ public class LocalAdbClient {
 
     public synchronized boolean generateConnection() {
         AdbCrypto adbCryptoGenerateAdbKeyPair;
+        // 仅真实比亚迪车机或 Waydroid 测试环境启用本地 ADB 自动化；普通手机/模拟器
+        // 连接 adbd 会反复触发系统“允许 USB 调试/配对”弹窗，因此直接拒绝。
+        if (!com.hubery.byd.auto.sdk.BYDReflectUtil.hasBydSdk()
+                && !com.hubery.byd.auto.sdk.BYDReflectUtil.isWaydroidEnv()) {
+            return false;
+        }
         if (mContext == null) {
             mContext = getContext();
         }

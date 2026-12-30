@@ -26,11 +26,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  */
 object PermissionAutoGrantManager {
     private const val TAG = "PermissionAutoGrantManager"
-    private const val ACCESSIBILITY_SERVICE_LONG =
-        "com.hubery.byd.auto/com.hubery.byd.auto.service.NavBarAccessibilityService"
-    private const val ACCESSIBILITY_SERVICE_SHORT =
-        "com.hubery.byd.auto/.service.NavBarAccessibilityService"
-    private const val PACKAGE_NAME = "com.hubery.byd.auto"
+    private const val ACCESSIBILITY_SERVICE_LONG = AccessibilityRecoveryPolicy.SERVICE_LONG
+    private const val PACKAGE_NAME = AccessibilityRecoveryPolicy.PACKAGE_NAME
     private const val DEFAULT_ADB_WAIT_ATTEMPTS = 30
     private const val ADB_WAIT_INTERVAL_MS = 1_000L
 
@@ -114,20 +111,8 @@ object PermissionAutoGrantManager {
 
                 var failedCommands = 0
 
-                // 1. 静默授予运行时与安全设置权限
-                val runtimeGrants = PermissionAutoGrantShell.buildRuntimePermissionGrantEntries(
-                    PACKAGE_NAME,
-                    Build.VERSION.SDK_INT
-                )
-                for ((permission, command) in runtimeGrants) {
-                    if (forceReapplyAll ||
-                        appContext.checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED
-                    ) {
-                        failedCommands += runCommand(adbCmd, command, "grant [$permission]")
-                    }
-                }
-
-                // 2. 授予悬浮窗、未知来源安装、后台保活 AppOps 与 Doze 白名单
+                // 1. 先完成初始化真正依赖的步骤：悬浮窗/未知来源/后台保活 AppOps 与 Doze 白名单。
+                //    这些命令走 appops/dumpsys，不会改变本应用进程的 GID，不会被系统杀进程。
                 val unknownInstallBefore = isUnknownInstallReady(appContext)
                 val shouldApplyHardening = forceReapplyAll ||
                     !Settings.canDrawOverlays(appContext) ||
@@ -148,7 +133,7 @@ object PermissionAutoGrantManager {
                     FileLogger.d(TAG, "AppOps and background whitelist already applied")
                 }
 
-                // 3. 确保无障碍服务在设置里；已运行且不要求 forceToggle 时不打扰它
+                // 2. 确保无障碍服务在设置里；已运行且不要求 forceToggle 时不打扰它
                 if (NavBarAccessibilityService.isRunning && !forceToggle) {
                     FileLogger.i(TAG, "Accessibility service already running, skip settings writes")
                 } else {
@@ -156,51 +141,37 @@ object PermissionAutoGrantManager {
                         appContext.contentResolver,
                         "enabled_accessibility_services"
                     ) ?: ""
-                    var serviceInSettingsStatus = currentServices.contains(ACCESSIBILITY_SERVICE_LONG) ||
-                        currentServices.contains(ACCESSIBILITY_SERVICE_SHORT)
+                    var serviceInSettingsStatus = AccessibilityRecoveryPolicy.containsService(currentServices)
 
                     if (forceToggle) {
                         FileLogger.i(TAG, "Force toggle requested, cleaning our service from settings first")
-                        val cleanServices = currentServices
-                            .replace(ACCESSIBILITY_SERVICE_LONG, "")
-                            .replace(ACCESSIBILITY_SERVICE_SHORT, "")
-                            .replace("::", ":").trim(':')
-                        val cleanCommand = if (cleanServices.isEmpty()) {
-                            "settings delete secure enabled_accessibility_services"
-                        } else {
-                            "settings put secure enabled_accessibility_services $cleanServices"
-                        }
+                        val cleanServices = AccessibilityRecoveryPolicy.removeService(currentServices)
+                        val cleanCommand = AccessibilityRecoveryPolicy.commandPutServices(cleanServices)
                         failedCommands += runCommand(adbCmd, cleanCommand, "force-toggle clean")
                         Thread.sleep(500)
                         currentServices = Settings.Secure.getString(
                             appContext.contentResolver,
                             "enabled_accessibility_services"
                         ) ?: ""
-                        serviceInSettingsStatus = currentServices.contains(ACCESSIBILITY_SERVICE_LONG) ||
-                            currentServices.contains(ACCESSIBILITY_SERVICE_SHORT)
+                        serviceInSettingsStatus = AccessibilityRecoveryPolicy.containsService(currentServices)
                     }
 
                     if (!serviceInSettingsStatus) {
-                        val servicesToSet = if (currentServices.isBlank()) {
-                            ACCESSIBILITY_SERVICE_LONG
-                        } else {
-                            "$currentServices:$ACCESSIBILITY_SERVICE_LONG"
-                        }
-
+                        val servicesToSet = AccessibilityRecoveryPolicy.appendService(currentServices)
                         failedCommands += runCommand(
                             adbCmd,
-                            "settings put secure enabled_accessibility_services $servicesToSet",
+                            AccessibilityRecoveryPolicy.commandPutServices(servicesToSet),
                             "accessibility add"
                         )
                         failedCommands += runCommand(
                             adbCmd,
-                            "settings put secure accessibility_enabled 0",
+                            AccessibilityRecoveryPolicy.commandDisableAccessibility(),
                             "accessibility disable"
                         )
                         Thread.sleep(200)
                         failedCommands += runCommand(
                             adbCmd,
-                            "settings put secure accessibility_enabled 1",
+                            AccessibilityRecoveryPolicy.commandEnableAccessibility(),
                             "accessibility enable"
                         )
                         FileLogger.i(TAG, "Service added/re-added to settings")
@@ -208,16 +179,31 @@ object PermissionAutoGrantManager {
                         // 已在设置里且不需要 forceToggle，确保 accessibility_enabled=1 即可
                         failedCommands += runCommand(
                             adbCmd,
-                            "settings put secure accessibility_enabled 0",
+                            AccessibilityRecoveryPolicy.commandDisableAccessibility(),
                             "accessibility disable"
                         )
                         Thread.sleep(200)
                         failedCommands += runCommand(
                             adbCmd,
-                            "settings put secure accessibility_enabled 1",
+                            AccessibilityRecoveryPolicy.commandEnableAccessibility(),
                             "accessibility enable"
                         )
                         FileLogger.i(TAG, "Service already in settings, ensured accessibility_enabled=1")
+                    }
+                }
+
+                // 3. 最后才做静默 pm grant：仅限不改变 GID、不会触发系统杀进程的权限。
+                //    危险运行时权限由界面通过系统运行时权限弹窗授予，避免 "permission grant
+                //    or revoke changed gids" 杀进程把向导/初始化流程腰斩。
+                val silentGrants = PermissionAutoGrantShell.buildSilentGrantEntries(
+                    PACKAGE_NAME,
+                    Build.VERSION.SDK_INT
+                )
+                for ((permission, command) in silentGrants) {
+                    if (forceReapplyAll ||
+                        appContext.checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        failedCommands += runCommand(adbCmd, command, "grant [$permission]")
                     }
                 }
 
@@ -307,8 +293,7 @@ object PermissionAutoGrantManager {
                 context.contentResolver,
                 Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
             ) ?: return false
-            services.contains(ACCESSIBILITY_SERVICE_LONG) ||
-                services.contains(ACCESSIBILITY_SERVICE_SHORT)
+            AccessibilityRecoveryPolicy.containsService(services)
         } catch (e: Exception) {
             false
         }

@@ -21,8 +21,9 @@
         <!-- Stage Header -->
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="@dimen/cockpit_header_height"
+            android:layout_height="wrap_content"
             android:gravity="center_vertical"
+            android:minHeight="@dimen/cockpit_header_height"
             android:orientation="horizontal">
 
             <LinearLayout
@@ -32,8 +33,10 @@
                 android:orientation="vertical">
 
                 <TextView
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:singleLine="true"
                     android:text="@string/voice_title"
                     android:textColor="@color/cockpit_text_primary"
                     android:textSize="22sp"
@@ -99,7 +102,7 @@
                             android:layout_height="wrap_content"
                             android:text="运行状态"
                             android:textColor="@color/cockpit_text_primary"
-                            android:textSize="14sp"
+                            android:textSize="16sp"
                             android:textStyle="bold" />
 
                         <LinearLayout
@@ -162,7 +165,7 @@
                                 android:id="@+id/btn_voice_request_mic"
                                 style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                                 android:layout_width="wrap_content"
-                                android:layout_height="34dp"
+                                android:layout_height="38dp"
                                 android:insetTop="0dp"
                                 android:insetBottom="0dp"
                                 android:text="申请麦克风权限"
@@ -213,7 +216,7 @@
                                 android:layout_height="wrap_content"
                                 android:text="凭据与连接"
                                 android:textColor="@color/cockpit_text_primary"
-                                android:textSize="14sp"
+                                android:textSize="16sp"
                                 android:textStyle="bold" />
 
                             <TextView
@@ -262,6 +265,69 @@
                                     android:textSize="12sp"
                                     android:textStyle="bold" />
                             </LinearLayout>
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="10dp"
+                                android:text="联网搜索（通用问答/实时天气/新闻等）"
+                                android:textColor="@color/cockpit_text_secondary"
+                                android:textSize="11.5sp" />
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="4dp"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal">
+
+                                <TextView
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:text="启用内置联网搜索"
+                                    android:textColor="@color/cockpit_text_primary"
+                                    android:textSize="12.5sp" />
+
+                                <com.google.android.material.switchmaterial.SwitchMaterial
+                                    android:id="@+id/switch_voice_web_search"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    app:thumbTint="@color/cockpit_switch_thumb"
+                                    app:trackTint="@color/cockpit_switch_track" />
+                            </LinearLayout>
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="6dp"
+                                android:text="搜索专用 API Key（火山引擎控制台→豆包搜索→API Key 创建；留空使用内置默认搜索 Key）"
+                                android:textColor="@color/cockpit_text_secondary"
+                                android:textSize="11.5sp" />
+
+                            <EditText
+                                android:id="@+id/et_voice_web_search_key"
+                                android:layout_width="match_parent"
+                                android:layout_height="40dp"
+                                android:layout_marginTop="4dp"
+                                android:background="@drawable/bg_cockpit_inset_box"
+                                android:hint="留空使用内置默认搜索 Key"
+                                android:inputType="textPassword"
+                                android:paddingStart="10dp"
+                                android:paddingEnd="10dp"
+                                android:singleLine="true"
+                                android:textColor="@color/cockpit_text_primary"
+                                android:textColorHint="@color/cockpit_text_muted"
+                                android:textSize="12.5sp" />
+
+                            <Spinner
+                                android:id="@+id/sp_voice_web_search_type"
+                                android:layout_width="match_parent"
+                                android:layout_height="38dp"
+                                android:layout_marginTop="6dp"
+                                android:background="@drawable/bg_cockpit_inset_box"
+                                android:paddingStart="8dp"
+                                android:paddingEnd="8dp" />
 
                             <TextView
                                 android:layout_width="wrap_content"
@@ -334,6 +400,43 @@
 
                                 <com.google.android.material.switchmaterial.SwitchMaterial
                                     android:id="@+id/switch_voice_floating_ball"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    app:thumbTint="@color/cockpit_switch_thumb"
+                                    app:trackTint="@color/cockpit_switch_track" />
+                            </LinearLayout>
+
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal">
+
+                                <LinearLayout
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:orientation="vertical">
+
+                                    <TextView
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:text="方向盘语音键：单击豆包 / 双击原车语音"
+                                        android:textColor="@color/cockpit_text_primary"
+                                        android:textSize="12.5sp" />
+
+                                    <TextView
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="2dp"
+                                        android:text="接管原车语音键：单击唤起/退出豆包语音，双击唤起原车小迪，不会再误触原车语音，需开启无障碍服务"
+                                        android:textColor="@color/cockpit_text_secondary"
+                                        android:textSize="11sp" />
+                                </LinearLayout>
+
+                                <com.google.android.material.switchmaterial.SwitchMaterial
+                                    android:id="@+id/switch_voice_native_key"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     app:thumbTint="@color/cockpit_switch_thumb"
@@ -459,7 +562,7 @@
                                 android:layout_height="wrap_content"
                                 android:text="车控与对话行为"
                                 android:textColor="@color/cockpit_text_primary"
-                                android:textSize="14sp"
+                                android:textSize="16sp"
                                 android:textStyle="bold" />
 
                             <LinearLayout
@@ -485,49 +588,13 @@
                                     <TextView
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
-                                        android:text="车窗/天窗/空调净化/四座通风加热按摩/模拟音/分屏桌面息屏/导航/点歌与媒控"
+                                        android:text="车窗/天窗/空调净化/分屏桌面息屏/导航/点歌与媒控"
                                         android:textColor="@color/cockpit_text_muted"
-                                        android:textSize="10.5sp" />
+                                        android:textSize="11.5sp" />
                                 </LinearLayout>
 
                                 <com.google.android.material.switchmaterial.SwitchMaterial
                                     android:id="@+id/switch_voice_tools"
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    app:thumbTint="@color/cockpit_switch_thumb"
-                                    app:trackTint="@color/cockpit_switch_track" />
-                            </LinearLayout>
-
-                            <LinearLayout
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="8dp"
-                                android:gravity="center_vertical"
-                                android:orientation="horizontal">
-
-                                <LinearLayout
-                                    android:layout_width="0dp"
-                                    android:layout_height="wrap_content"
-                                    android:layout_weight="1"
-                                    android:orientation="vertical">
-
-                                    <TextView
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:text="允许语音控制门锁（安全开关）"
-                                        android:textColor="@color/cockpit_text_primary"
-                                        android:textSize="12.5sp" />
-
-                                    <TextView
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:text="默认关闭，防止误触发全车解锁或落锁"
-                                        android:textColor="@color/cockpit_text_muted"
-                                        android:textSize="10.5sp" />
-                                </LinearLayout>
-
-                                <com.google.android.material.switchmaterial.SwitchMaterial
-                                    android:id="@+id/switch_voice_door_lock"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     app:thumbTint="@color/cockpit_switch_thumb"
@@ -557,13 +624,49 @@
                                     app:trackTint="@color/cockpit_switch_track" />
                             </LinearLayout>
 
+                            <LinearLayout
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="8dp"
+                                android:gravity="center_vertical"
+                                android:orientation="horizontal">
+
+                                <LinearLayout
+                                    android:layout_width="0dp"
+                                    android:layout_height="wrap_content"
+                                    android:layout_weight="1"
+                                    android:orientation="vertical">
+
+                                    <TextView
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:text="诊断：保存麦克风原始录音"
+                                        android:textColor="@color/cockpit_text_primary"
+                                        android:textSize="12.5sp" />
+
+                                    <TextView
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:text="排查车机音乐被录入，WAV 存于日志目录，仅调试时开启"
+                                        android:textColor="@color/cockpit_text_muted"
+                                        android:textSize="11.5sp" />
+                                </LinearLayout>
+
+                                <com.google.android.material.switchmaterial.SwitchMaterial
+                                    android:id="@+id/switch_voice_record_dump"
+                                    android:layout_width="wrap_content"
+                                    android:layout_height="wrap_content"
+                                    app:thumbTint="@color/cockpit_switch_thumb"
+                                    app:trackTint="@color/cockpit_switch_track" />
+                            </LinearLayout>
+
                             <EditText
                                 android:id="@+id/et_voice_greeting"
                                 android:layout_width="match_parent"
                                 android:layout_height="38dp"
                                 android:layout_marginTop="4dp"
                                 android:background="@drawable/bg_cockpit_inset_box"
-                                android:hint="你好，我在呢"
+                                android:hint="Hello"
                                 android:paddingStart="10dp"
                                 android:paddingEnd="10dp"
                                 android:singleLine="true"

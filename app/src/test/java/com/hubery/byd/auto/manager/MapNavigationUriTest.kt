@@ -51,4 +51,41 @@ class MapNavigationUriTest {
         val exit = MapNavigationManager.buildExitNaviUri("bydautomap")
         assertEquals("bydautomap://naviExit?sourceApplication=hubery_byd_auto", exit)
     }
+
+    @Test
+    fun `supports integrated map package labeled as AMap`() {
+        assertEquals(
+            "androidauto://navi2SpecialDest?sourceApplication=hubery_byd_auto&dest=home",
+            MapNavigationManager.homeUriForPackage("com.baidu.mapauto")
+        )
+        assertTrue(MapNavigationManager.buildKeywordNaviUri("androidauto", "深圳北站").startsWith("androidauto://keywordNavi?"))
+        assertTrue(MapNavigationManager.buildKeywordNaviUri("androidauto", "深圳北站").contains("keywords="))
+    }
+
+    @Test
+    fun `builds standard androidauto voice oper and coordinate route URIs`() {
+        assertEquals(
+            "androidauto://voiceOper?sourceApplication=hubery_byd_auto&operType=3",
+            MapNavigationManager.buildVoiceOperUri(3)
+        )
+        assertEquals(
+            "androidauto://voiceOper?sourceApplication=hubery_byd_auto&operType=7&keyword=%E5%85%85%E7%94%B5%E7%AB%99",
+            MapNavigationManager.buildVoiceOperUri(7, "keyword=${MapNavigationManager.encodeQueryParam("充电站")}")
+        )
+        assertEquals(
+            "androidauto://voiceOper?sourceApplication=hubery_byd_auto&operType=13&poiname=%E5%A4%A9%E5%AE%89%E9%97%A8",
+            MapNavigationManager.buildVoiceOperUri(13, "poiname=${MapNavigationManager.encodeQueryParam("天安门")}")
+        )
+        assertEquals(
+            "androidauto://route?sourceApplication=hubery_byd_auto" +
+                "&slat=&slon=&sname=%E6%88%91%E7%9A%84%E4%BD%8D%E7%BD%AE" +
+                "&dlat=22.5431&dlon=114.0579&dname=%E6%B7%B1%E5%9C%B3%E5%8C%97%E7%AB%99&dev=0&m=0",
+            MapNavigationManager.buildRouteUri(22.5431, 114.0579, "深圳北站")
+        )
+        assertEquals(
+            "androidauto://settingHomeOrCompany?sourceApplication=hubery_byd_auto&settingtype=1",
+            MapNavigationManager.buildSettingHomeOrCompanyUri(1)
+        )
+        assertEquals("key_caller", MapNavigationManager.KEY_CALLER)
+    }
 }

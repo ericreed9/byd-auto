@@ -1,20 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="cockpit_bg_canvas">#060B13</color>
-    <color name="cockpit_bg_rail">#0A111C</color>
-    <color name="cockpit_bg_card">#101A28</color>
-    <color name="cockpit_bg_card_elevated">#152234</color>
-    <color name="cockpit_bg_inset">#090F19</color>
-    <color name="cockpit_bg_dialog">#0F1927</color>
-    <color name="cockpit_border_subtle">#223347</color>
-    <color name="cockpit_border_strong">#314963</color>
+    <!-- 深色座舱表面层级：画布 -> 侧栏 -> 卡片 -> 浮起元素，逐级提亮，不靠重边框区分 -->
+    <color name="cockpit_bg_canvas">#070B12</color>
+    <color name="cockpit_bg_rail">#0B111A</color>
+    <color name="cockpit_bg_card">#121A26</color>
+    <color name="cockpit_bg_card_elevated">#172333</color>
+    <color name="cockpit_bg_inset">#0C131E</color>
+    <color name="cockpit_bg_dialog">#121A26</color>
+    <color name="cockpit_border_subtle">#1E2C3D</color>
+    <color name="cockpit_border_strong">#2C3F58</color>
 
-    <color name="cockpit_text_primary">#F4F8FD</color>
-    <color name="cockpit_text_secondary">#9BB0C6</color>
-    <color name="cockpit_text_muted">#667C94</color>
+    <!-- 文字层级：主文字 / 次文字 / 弱文字。弱文字在卡片表面仍保持 >= 4.5:1 对比度 -->
+    <color name="cockpit_text_primary">#F5F8FC</color>
+    <color name="cockpit_text_secondary">#B6C3D3</color>
+    <color name="cockpit_text_muted">#8494A8</color>
 
+    <!-- 交互色：蓝色只用于可点击元素与主操作 -->
     <color name="cockpit_blue">#2B9CFF</color>
     <color name="cockpit_blue_text">#8FD0FF</color>
+    <!-- 语义状态色：青=信息，绿=正常，琥珀=待处理，红=异常/破坏性操作 -->
     <color name="cockpit_cyan">#38BDF8</color>
     <color name="cockpit_indigo">#7C8BFF</color>
     <color name="cockpit_indigo_text">#B4BEFF</color>
