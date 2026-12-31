@@ -252,7 +252,7 @@ object FloatVoiceAssistantManager {
         tvSubtitle?.text = message
         lastSubtitleText = message
         fitSubtitleScrollHeight()
-        tvSubtitle?.setTextColor(Color.parseColor("#FFC66D"))
+        appContext?.let { tvSubtitle?.setTextColor(ContextCompat.getColor(it, R.color.cockpit_amber_text)) }
         handler.removeCallbacks(autoDismissErrorRunnable)
         handler.postDelayed(autoDismissErrorRunnable, ERROR_AUTO_DISMISS_MS)
     }
@@ -286,7 +286,7 @@ object FloatVoiceAssistantManager {
                 tvSubtitle?.text = errorText
                 lastSubtitleText = errorText
                 fitSubtitleScrollHeight()
-                tvSubtitle?.setTextColor(Color.parseColor("#FF8E97"))
+                tvSubtitle?.setTextColor(ContextCompat.getColor(ctx, R.color.cockpit_coral_text))
                 handler.removeCallbacks(autoDismissErrorRunnable)
                 handler.postDelayed(autoDismissErrorRunnable, ERROR_AUTO_DISMISS_MS)
                 return
@@ -299,7 +299,10 @@ object FloatVoiceAssistantManager {
             tvToolBadge?.visibility = View.VISIBLE
             tvToolBadge?.text = if (snapshot.toolBadgeOk) "✓ ${snapshot.toolBadgeText}" else "! ${snapshot.toolBadgeText}"
             tvToolBadge?.setTextColor(
-                Color.parseColor(if (snapshot.toolBadgeOk) "#7CEAC7" else "#FFC66D")
+                ContextCompat.getColor(
+                    ctx,
+                    if (snapshot.toolBadgeOk) R.color.cockpit_mint_text else R.color.cockpit_amber_text
+                )
             )
             tvToolBadge?.setBackgroundResource(
                 if (snapshot.toolBadgeOk) R.drawable.bg_voice_action_chip else R.drawable.bg_cockpit_pill_amber
@@ -334,9 +337,8 @@ object FloatVoiceAssistantManager {
         }
         tvSubtitle?.setTextColor(
             when (snapshot.state) {
-                VoiceSessionState.SPEAKING -> Color.parseColor("#E6FFF6")
-                VoiceSessionState.TOOL_EXECUTING -> Color.parseColor("#CFEAFF")
-                else -> Color.WHITE
+                VoiceSessionState.SPEAKING -> ContextCompat.getColor(ctx, R.color.cockpit_mint_text)
+                else -> ContextCompat.getColor(ctx, R.color.cockpit_text_primary)
             }
         )
         if (subtitleChanged) {

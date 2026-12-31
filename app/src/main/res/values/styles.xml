@@ -1,111 +1,117 @@
 <resources>
 
-    <style name="Theme.Hubery.Car" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+    <!--
+        Midnight Cockpit 主题：固定深色（不随系统浅色模式切换），
+        所有颜色统一引用 colors.xml 语义 token，此处不引入新 hex 色相。
+    -->
+    <style name="Theme.Hubery.Car" parent="Theme.MaterialComponents.NoActionBar">
         <item name="android:fontFamily">sans</item>
         <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowBackground">@color/cockpit_bg_canvas</item>
+        <item name="android:colorBackground">@color/cockpit_bg_canvas</item>
         <item name="android:windowLightStatusBar">false</item>
-        <item name="android:statusBarColor">#070B12</item>
-        <item name="android:navigationBarColor">#070B12</item>
-        <item name="colorPrimary">#2B9CFF</item>
-        <item name="colorPrimaryVariant">#1E7EF5</item>
-        <item name="colorAccent">#38BDF8</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:statusBarColor">@color/cockpit_bg_canvas</item>
+        <item name="android:navigationBarColor">@color/cockpit_bg_canvas</item>
+        <item name="colorPrimary">@color/cockpit_blue</item>
+        <item name="colorPrimaryVariant">@color/cockpit_blue_fill</item>
+        <item name="colorSecondary">@color/cockpit_blue</item>
+        <item name="colorSecondaryVariant">@color/cockpit_blue_fill</item>
+        <item name="colorAccent">@color/cockpit_cyan</item>
+        <item name="colorSurface">@color/cockpit_bg_card</item>
+        <item name="colorOnSurface">@color/cockpit_text_primary</item>
+        <item name="colorOnBackground">@color/cockpit_text_primary</item>
+        <item name="colorError">@color/cockpit_coral</item>
+        <item name="colorOnError">@color/cockpit_text_on_accent</item>
+        <item name="android:textColorPrimary">@color/cockpit_text_primary</item>
+        <item name="android:textColorSecondary">@color/cockpit_text_secondary</item>
+        <item name="android:textColorHint">@color/cockpit_text_muted</item>
     </style>
 
+    <!-- 主操作按钮：冰蓝填充 + 白字，按下变深，禁用置灰 -->
     <style name="Widget.Hubery.Button.Primary" parent="Widget.MaterialComponents.Button">
         <item name="android:textAllCaps">false</item>
-        <item name="android:textColor">#FFFFFF</item>
+        <item name="android:textColor">@color/button_primary_text</item>
         <item name="android:textSize">14sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:insetTop">0dp</item>
         <item name="android:insetBottom">0dp</item>
-        <item name="backgroundTint">#1B6FE0</item>
-        <item name="cornerRadius">12dp</item>
+        <item name="backgroundTint">@color/button_primary_bg</item>
+        <item name="cornerRadius">14dp</item>
         <item name="elevation">0dp</item>
     </style>
 
-    <style name="Widget.Hubery.Button.Mint" parent="Widget.MaterialComponents.Button">
+    <!-- 分段控件：浮起表面上的胶囊按钮 -->
+    <style name="Widget.Hubery.Button.Segment" parent="Widget.MaterialComponents.Button">
         <item name="android:textAllCaps">false</item>
-        <item name="android:textColor">#FFFFFF</item>
-        <item name="android:textSize">14sp</item>
+        <item name="android:textColor">@color/cockpit_text_secondary</item>
+        <item name="android:textSize">11.5sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:insetTop">0dp</item>
         <item name="android:insetBottom">0dp</item>
-        <item name="backgroundTint">#16805F</item>
+        <item name="backgroundTint">@color/cockpit_bg_card_elevated</item>
         <item name="cornerRadius">12dp</item>
         <item name="elevation">0dp</item>
     </style>
 
+    <!-- 次要按钮：浮起表面 + 强描边 -->
     <style name="Widget.Hubery.Button.Secondary" parent="Widget.MaterialComponents.Button.OutlinedButton">
         <item name="android:textAllCaps">false</item>
-        <item name="android:textColor">#E2EEF9</item>
+        <item name="android:textColor">@color/cockpit_text_primary</item>
         <item name="android:textSize">14sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:insetTop">0dp</item>
         <item name="android:insetBottom">0dp</item>
-        <item name="backgroundTint">#1B2738</item>
-        <item name="cornerRadius">12dp</item>
-        <item name="strokeColor">#33465E</item>
+        <item name="backgroundTint">@color/cockpit_bg_card_elevated</item>
+        <item name="cornerRadius">14dp</item>
+        <item name="strokeColor">@color/cockpit_border_strong</item>
         <item name="strokeWidth">1dp</item>
     </style>
 
+    <!-- 幽灵按钮：内嵌表面 + 弱描边，用于低优先级操作 -->
     <style name="Widget.Hubery.Button.Ghost" parent="Widget.MaterialComponents.Button.OutlinedButton">
         <item name="android:textAllCaps">false</item>
-        <item name="android:textColor">#B6C3D3</item>
+        <item name="android:textColor">@color/cockpit_text_secondary</item>
         <item name="android:textSize">13sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:insetTop">0dp</item>
         <item name="android:insetBottom">0dp</item>
-        <item name="backgroundTint">@color/cockpit_bg_card</item>
-        <item name="cornerRadius">12dp</item>
-        <item name="strokeColor">#27384D</item>
+        <item name="backgroundTint">@color/cockpit_bg_inset</item>
+        <item name="cornerRadius">14dp</item>
+        <item name="strokeColor">@color/cockpit_border_subtle</item>
         <item name="strokeWidth">1dp</item>
     </style>
 
-    <style name="Widget.Hubery.Button.Amber" parent="Widget.MaterialComponents.Button.OutlinedButton">
-        <item name="android:textAllCaps">false</item>
-        <item name="android:textColor">#FFC66D</item>
-        <item name="android:textSize">13sp</item>
-        <item name="android:textStyle">bold</item>
-        <item name="android:insetTop">0dp</item>
-        <item name="android:insetBottom">0dp</item>
-        <item name="backgroundTint">#261E14</item>
-        <item name="cornerRadius">12dp</item>
-        <item name="strokeColor">#6E4E1E</item>
-        <item name="strokeWidth">1dp</item>
-    </style>
 
-    <style name="Widget.Hubery.Button.Coral" parent="Widget.MaterialComponents.Button.OutlinedButton">
+    <!-- 破坏性操作：浮起表面胶囊 + 珊瑚文字 -->
+    <style name="Widget.Hubery.Button.Coral" parent="Widget.MaterialComponents.Button">
         <item name="android:textAllCaps">false</item>
-        <item name="android:textColor">#FF8E97</item>
+        <item name="android:textColor">@color/cockpit_coral_text</item>
         <item name="android:textSize">12.5sp</item>
         <item name="android:textStyle">bold</item>
         <item name="android:insetTop">0dp</item>
         <item name="android:insetBottom">0dp</item>
-        <item name="backgroundTint">#2B161B</item>
-        <item name="cornerRadius">10dp</item>
-        <item name="strokeColor">#6B2D36</item>
-        <item name="strokeWidth">1dp</item>
+        <item name="backgroundTint">@color/cockpit_bg_card_elevated</item>
+        <item name="cornerRadius">12dp</item>
+        <item name="elevation">0dp</item>
     </style>
 
-    <style name="Widget.Hubery.Switch" parent="Widget.MaterialComponents.CompoundButton.Switch">
-        <item name="thumbTint">@color/cockpit_switch_thumb</item>
-        <item name="trackTint">@color/cockpit_switch_track</item>
-        <item name="android:showText">false</item>
-    </style>
 
     <style name="ThemeOverlay.Hubery.BindingDialog"
         parent="ThemeOverlay.MaterialComponents.MaterialAlertDialog">
-        <item name="colorPrimary">#2B9CFF</item>
-        <item name="colorSurface">#121A26</item>
-        <item name="colorOnSurface">#F5F8FC</item>
-        <item name="android:textColorPrimary">#F5F8FC</item>
-        <item name="android:textColorSecondary">#B6C3D3</item>
+        <item name="colorPrimary">@color/cockpit_blue</item>
+        <item name="colorSurface">@color/cockpit_bg_dialog</item>
+        <item name="colorOnSurface">@color/cockpit_text_primary</item>
+        <item name="colorOnSurfaceVariant">@color/cockpit_text_secondary</item>
+        <item name="android:textColorPrimary">@color/cockpit_text_primary</item>
+        <item name="android:textColorSecondary">@color/cockpit_text_secondary</item>
+        <item name="android:background">@color/cockpit_bg_dialog</item>
         <item name="shapeAppearanceMediumComponent">@style/ShapeAppearance.Hubery.BindingDialog</item>
     </style>
 
     <style name="ShapeAppearance.Hubery.BindingDialog"
         parent="ShapeAppearance.MaterialComponents.LargeComponent">
-        <item name="cornerSize">22dp</item>
+        <item name="cornerSize">26dp</item>
     </style>
 
 </resources>

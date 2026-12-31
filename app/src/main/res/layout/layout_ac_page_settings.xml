@@ -31,7 +31,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="自动空调模式"
-                android:textColor="#E2ECF6"
+                android:textColor="@color/cockpit_text_primary"
                 android:textSize="14sp"
                 android:textStyle="bold" />
 
@@ -51,7 +51,7 @@
                     android:focusable="true"
                     android:gravity="center"
                     android:text="经济"
-                    android:textColor="#90A4B8"
+                    android:textColor="@color/cockpit_text_secondary"
                     android:textSize="13sp" />
 
                 <TextView
@@ -63,7 +63,7 @@
                     android:focusable="true"
                     android:gravity="center"
                     android:text="舒适"
-                    android:textColor="#90A4B8"
+                    android:textColor="@color/cockpit_text_secondary"
                     android:textSize="13sp" />
             </LinearLayout>
         </LinearLayout>
@@ -84,7 +84,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="自动空调风量"
-                android:textColor="#E2ECF6"
+                android:textColor="@color/cockpit_text_primary"
                 android:textSize="14sp"
                 android:textStyle="bold" />
 
@@ -104,7 +104,7 @@
                     android:focusable="true"
                     android:gravity="center"
                     android:text="小"
-                    android:textColor="#90A4B8"
+                    android:textColor="@color/cockpit_text_secondary"
                     android:textSize="13sp" />
 
                 <TextView
@@ -116,7 +116,7 @@
                     android:focusable="true"
                     android:gravity="center"
                     android:text="中"
-                    android:textColor="#90A4B8"
+                    android:textColor="@color/cockpit_text_secondary"
                     android:textSize="13sp" />
 
                 <TextView
@@ -128,7 +128,7 @@
                     android:focusable="true"
                     android:gravity="center"
                     android:text="大"
-                    android:textColor="#90A4B8"
+                    android:textColor="@color/cockpit_text_secondary"
                     android:textSize="13sp" />
             </LinearLayout>
         </LinearLayout>
@@ -149,7 +149,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="蓝牙通话降风"
-                android:textColor="#E2ECF6"
+                android:textColor="@color/cockpit_text_primary"
                 android:textSize="14sp"
                 android:textStyle="bold" />
 
@@ -169,7 +169,7 @@
                     android:focusable="true"
                     android:gravity="center"
                     android:text="关"
-                    android:textColor="#90A4B8"
+                    android:textColor="@color/cockpit_text_secondary"
                     android:textSize="13sp" />
 
                 <TextView
@@ -181,7 +181,7 @@
                     android:focusable="true"
                     android:gravity="center"
                     android:text="开"
-                    android:textColor="#90A4B8"
+                    android:textColor="@color/cockpit_text_secondary"
                     android:textSize="13sp" />
             </LinearLayout>
         </LinearLayout>
@@ -202,7 +202,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="驻车自动内循环"
-                android:textColor="#E2ECF6"
+                android:textColor="@color/cockpit_text_primary"
                 android:textSize="14sp"
                 android:textStyle="bold" />
 
@@ -222,7 +222,7 @@
                     android:focusable="true"
                     android:gravity="center"
                     android:text="关"
-                    android:textColor="#90A4B8"
+                    android:textColor="@color/cockpit_text_secondary"
                     android:textSize="13sp" />
 
                 <TextView
@@ -234,7 +234,7 @@
                     android:focusable="true"
                     android:gravity="center"
                     android:text="开"
-                    android:textColor="#90A4B8"
+                    android:textColor="@color/cockpit_text_secondary"
                     android:textSize="13sp" />
             </LinearLayout>
         </LinearLayout>
@@ -255,7 +255,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="隧道自动内循环"
-                android:textColor="#E2ECF6"
+                android:textColor="@color/cockpit_text_primary"
                 android:textSize="14sp"
                 android:textStyle="bold" />
 
@@ -275,7 +275,7 @@
                     android:focusable="true"
                     android:gravity="center"
                     android:text="关"
-                    android:textColor="#90A4B8"
+                    android:textColor="@color/cockpit_text_secondary"
                     android:textSize="13sp" />
 
                 <TextView
@@ -287,7 +287,7 @@
                     android:focusable="true"
                     android:gravity="center"
                     android:text="开"
-                    android:textColor="#90A4B8"
+                    android:textColor="@color/cockpit_text_secondary"
                     android:textSize="13sp" />
             </LinearLayout>
         </LinearLayout>
@@ -308,7 +308,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="远程空调时长"
-                android:textColor="#E2ECF6"
+                android:textColor="@color/cockpit_text_primary"
                 android:textSize="14sp"
                 android:textStyle="bold" />
 
@@ -328,7 +328,7 @@
                     android:focusable="true"
                     android:gravity="center"
                     android:text="10分"
-                    android:textColor="#90A4B8"
+                    android:textColor="@color/cockpit_text_secondary"
                     android:textSize="12sp" />
 
                 <TextView
@@ -340,7 +340,7 @@
                     android:focusable="true"
                     android:gravity="center"
                     android:text="15分"
-                    android:textColor="#90A4B8"
+                    android:textColor="@color/cockpit_text_secondary"
                     android:textSize="12sp" />
 
                 <TextView
@@ -352,7 +352,7 @@
                     android:focusable="true"
                     android:gravity="center"
                     android:text="20分"
-                    android:textColor="#90A4B8"
+                    android:textColor="@color/cockpit_text_secondary"
                     android:textSize="12sp" />
 
                 <TextView
@@ -364,7 +364,7 @@
                     android:focusable="true"
                     android:gravity="center"
                     android:text="25分"
-                    android:textColor="#90A4B8"
+                    android:textColor="@color/cockpit_text_secondary"
                     android:textSize="12sp" />
 
                 <TextView
@@ -376,7 +376,7 @@
                     android:focusable="true"
                     android:gravity="center"
                     android:text="30分"
-                    android:textColor="#90A4B8"
+                    android:textColor="@color/cockpit_text_secondary"
                     android:textSize="12sp" />
             </LinearLayout>
         </LinearLayout>

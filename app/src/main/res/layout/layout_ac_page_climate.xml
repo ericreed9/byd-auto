@@ -40,7 +40,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="4dp"
                 android:text="关"
-                android:textColor="#E2ECF6"
+                android:textColor="@color/cockpit_text_primary"
                 android:textSize="13sp"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -57,7 +57,7 @@
             android:focusable="true"
             android:gravity="center"
             android:text="自动"
-            android:textColor="#E2ECF6"
+            android:textColor="@color/cockpit_text_primary"
             android:textSize="13sp"
             android:textStyle="bold" />
 
@@ -73,7 +73,7 @@
             android:focusable="true"
             android:gravity="center"
             android:text="A/C"
-            android:textColor="#E2ECF6"
+            android:textColor="@color/cockpit_text_primary"
             android:textSize="13sp"
             android:textStyle="bold" />
 
@@ -102,7 +102,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="3dp"
                 android:text="最大"
-                android:textColor="#E2ECF6"
+                android:textColor="@color/cockpit_text_primary"
                 android:textSize="13sp"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -132,7 +132,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="3dp"
                 android:text="前"
-                android:textColor="#E2ECF6"
+                android:textColor="@color/cockpit_text_primary"
                 android:textSize="12sp"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -162,7 +162,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="3dp"
                 android:text="后"
-                android:textColor="#E2ECF6"
+                android:textColor="@color/cockpit_text_primary"
                 android:textSize="12sp"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -197,7 +197,7 @@
             android:focusable="true"
             android:gravity="center"
             android:text="通风"
-            android:textColor="#E2ECF6"
+            android:textColor="@color/cockpit_text_primary"
             android:textSize="13sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -241,7 +241,7 @@
                 android:focusable="true"
                 android:gravity="center"
                 android:text="27"
-                android:textColor="#6B7F94"
+                android:textColor="@color/cockpit_text_muted"
                 android:textSize="16sp" />
 
             <LinearLayout
@@ -256,7 +256,7 @@
                     android:layout_height="wrap_content"
                     android:includeFontPadding="false"
                     android:text="26"
-                    android:textColor="#FFFFFF"
+                    android:textColor="@color/cockpit_text_primary"
                     android:textSize="32sp"
                     android:textStyle="bold" />
 
@@ -267,7 +267,7 @@
                     android:layout_marginStart="2dp"
                     android:layout_marginBottom="4dp"
                     android:text="°C"
-                    android:textColor="#9DB2C7"
+                    android:textColor="@color/cockpit_text_secondary"
                     android:textSize="13sp" />
             </LinearLayout>
 
@@ -279,7 +279,7 @@
                 android:focusable="true"
                 android:gravity="center"
                 android:text="25"
-                android:textColor="#6B7F94"
+                android:textColor="@color/cockpit_text_muted"
                 android:textSize="16sp" />
 
             <FrameLayout
@@ -302,7 +302,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:text="主副驾同步"
-                android:textColor="#7D91A6"
+                android:textColor="@color/cockpit_text_muted"
                 android:textSize="12sp" />
         </LinearLayout>
 
@@ -435,7 +435,7 @@
             android:layout_height="wrap_content"
             android:gravity="end|center_vertical"
             android:text="1档"
-            android:textColor="#D8E8F8"
+            android:textColor="@color/cockpit_text_primary"
             android:textSize="13sp"
             android:textStyle="bold" />
     </LinearLayout>

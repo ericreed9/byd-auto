@@ -110,7 +110,7 @@ object SetupStatusChecker {
 }
 
 /**
- * 统一运行时权限缺失列表，避免 MainActivity / SetupGuideActivity 各维护一份。
+ * 统一运行时权限缺失列表，避免入口页 / SetupGuideActivity 各维护一份。
  */
 object RuntimePermissionRequests {
     fun missing(context: Context): List<String> {

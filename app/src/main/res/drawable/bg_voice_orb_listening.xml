@@ -4,8 +4,8 @@
         <shape android:shape="oval">
             <gradient
                 android:gradientRadius="38dp"
-                android:startColor="#8822D3EE"
-                android:centerColor="#446366F1"
+                android:startColor="#884FC3F7"
+                android:centerColor="#446C7CFF"
                 android:endColor="#00000000"
                 android:type="radial" />
         </shape>
@@ -14,9 +14,9 @@
         <shape android:shape="oval">
             <gradient
                 android:angle="45"
-                android:endColor="#EC4899"
-                android:centerColor="#6366F1"
-                android:startColor="#22D3EE" />
+                android:endColor="#F472B6"
+                android:centerColor="#6C7CFF"
+                android:startColor="#4FC3F7" />
             <stroke android:width="2dp" android:color="#B3FFFFFF" />
         </shape>
     </item>

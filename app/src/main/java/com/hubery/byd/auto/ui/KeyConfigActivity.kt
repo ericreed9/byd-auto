@@ -3,7 +3,6 @@ package com.hubery.byd.auto.ui
 import android.content.DialogInterface
 import android.content.pm.PackageManager
 import android.content.res.ColorStateList
-import android.graphics.Color
 import android.os.Build
 import android.os.Bundle
 import android.text.TextUtils
@@ -18,6 +17,7 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
+import androidx.core.content.ContextCompat
 import androidx.core.widget.ImageViewCompat
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.button.MaterialButtonToggleGroup
@@ -764,8 +764,8 @@ class KeyConfigActivity : BaseActivity() {
             radius = dp(16).toFloat()
             cardElevation = 0f
             strokeWidth = dp(1)
-            strokeColor = Color.parseColor("#1E2C3D")
-            setCardBackgroundColor(Color.parseColor("#12202E"))
+            strokeColor = ContextCompat.getColor(context, R.color.cockpit_border_subtle)
+            setCardBackgroundColor(ContextCompat.getColor(context, R.color.cockpit_bg_card))
         }
         val box = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -774,22 +774,21 @@ class KeyConfigActivity : BaseActivity() {
         val title = TextView(this).apply {
             text = if (takeoverEnabled) "原车语音键 · 已由“豆包语音”接管" else "原车语音键 · 未接管"
             textSize = 13f
-            setTextColor(Color.parseColor("#8FD0FF"))
+            setTextColor(ContextCompat.getColor(context, R.color.cockpit_text_primary))
             typeface = android.graphics.Typeface.DEFAULT_BOLD
         }
         val body = TextView(this).apply {
             textSize = 11.5f
-            setTextColor(Color.parseColor("#9FB3C8"))
+            setTextColor(ContextCompat.getColor(context, R.color.cockpit_text_secondary))
             setLineSpacing(dp(2).toFloat(), 1f)
             text = if (takeoverEnabled) {
                 "语音键（Key 304/312/327/328/231）由语音模块独占处理，不参与自定义映射，也不会被“捕获新按键”捕获到。\n" +
-                    "· 单击：唤起 / 退出豆包语音\n" +
-                    "· 双击：唤起原车小迪（原生语音助手）\n" +
+                    "· 单击：唤起 / 退出豆包语音（原车小迪由唤醒词唤起）\n" +
                     "如需自定义语音键，请到「豆包语音」设置页关闭“方向盘语音键”开关。"
             } else {
                 "语音键（Key 304/312/327/328/231）当前未接管，按下按原车行为触发小迪；" +
                     "如需自定义，可直接在下方“捕获新按键”中绑定动作（例如“唤起/退出豆包语音”），" +
-                    "或在「豆包语音」设置页开启接管：单击唤起/退出豆包、双击唤起原车小迪。"
+                    "或在「豆包语音」设置页开启接管：单击唤起/退出豆包语音。"
             }
         }
         box.addView(title)
@@ -823,10 +822,10 @@ class KeyConfigActivity : BaseActivity() {
         val editButton = card.findViewById<MaterialButton>(R.id.btn_binding_item_edit)
         val deleteButton = card.findViewById<MaterialButton>(R.id.btn_binding_item_delete)
 
-        card.strokeColor = Color.parseColor("#1E2C3D")
+        card.strokeColor = ContextCompat.getColor(this, R.color.cockpit_border_subtle)
         iconBox.setBackgroundResource(R.drawable.bg_cockpit_icon_blue)
         iconView.setImageResource(R.drawable.ic_cockpit_steering)
-        ImageViewCompat.setImageTintList(iconView, ColorStateList.valueOf(Color.parseColor("#8FD0FF")))
+        ImageViewCompat.setImageTintList(iconView, ColorStateList.valueOf(ContextCompat.getColor(this, R.color.cockpit_blue_text)))
 
         val resolvedDeviceName = getString(R.string.key_mapping_direction_device)
         deviceNameView.text = resolvedDeviceName
@@ -836,20 +835,20 @@ class KeyConfigActivity : BaseActivity() {
             triggerView.text = parsedKey.clickTypeLabel
             when (parsedKey.clickType) {
                 CLICK_DOUBLE -> {
-                    triggerView.setBackgroundResource(R.drawable.bg_cockpit_pill_blue)
-                    triggerView.setTextColor(Color.parseColor("#8FD0FF"))
+                    triggerView.setBackgroundResource(R.drawable.bg_cockpit_pill_neutral)
+                    triggerView.setTextColor(ContextCompat.getColor(this, R.color.cockpit_blue_text))
                 }
                 else -> {
-                    triggerView.setBackgroundResource(R.drawable.bg_cockpit_pill_mint)
-                    triggerView.setTextColor(Color.parseColor("#7CEAC7"))
+                    triggerView.setBackgroundResource(R.drawable.bg_cockpit_pill_neutral)
+                    triggerView.setTextColor(ContextCompat.getColor(this, R.color.cockpit_mint_text))
                 }
             }
             categoryView.text = "动作分类：${resolveCategoryLabel(primaryEntry.commandId)}"
             actionView.text = resolveActionLabel(primaryEntry.commandId, primaryEntry.keyString)
         } else {
             triggerView.text = entries.joinToString("/") { it.parsedKey.clickTypeLabel }
-            triggerView.setBackgroundResource(R.drawable.bg_cockpit_pill_blue)
-            triggerView.setTextColor(Color.parseColor("#8FD0FF"))
+            triggerView.setBackgroundResource(R.drawable.bg_cockpit_pill_neutral)
+            triggerView.setTextColor(ContextCompat.getColor(this, R.color.cockpit_blue_text))
             categoryView.text = "动作分类：" + entries
                 .map { resolveCategoryLabel(it.commandId) }
                 .distinct()

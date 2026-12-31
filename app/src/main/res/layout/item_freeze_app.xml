@@ -5,11 +5,11 @@
     android:layout_width="match_parent"
     android:layout_height="62dp"
     android:layout_marginBottom="7dp"
-    app:cardBackgroundColor="@color/cockpit_bg_inset"
+    app:cardBackgroundColor="@color/cockpit_bg_card_elevated"
     app:cardCornerRadius="13dp"
     app:cardElevation="0dp"
     app:strokeColor="@color/cockpit_border_subtle"
-    app:strokeWidth="1dp">
+    app:strokeWidth="0dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -58,11 +58,10 @@
             android:layout_width="wrap_content"
             android:layout_height="24dp"
             android:layout_marginEnd="8dp"
-            android:background="@drawable/bg_cockpit_pill_mint"
             android:gravity="center"
             android:paddingStart="9dp"
             android:paddingEnd="9dp"
-            android:textColor="@color/cockpit_mint_text"
+            android:textColor="@color/cockpit_text_muted"
             android:textSize="11.5sp"
             android:textStyle="bold" />
 

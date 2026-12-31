@@ -65,7 +65,7 @@ class NativeVoiceKeyPolicyTest {
     }
 
     @Test
-    fun `quick second press with other family still exits right after paired key`() {
+    fun `quick second press with other family still triggers right after paired key`() {
         // 第一下：327 触发（打开），460ms 后 304 被配对吞掉
         val open = NativeVoiceKeyPolicy.registerDown(327, 1_000L, NativeVoiceKeyPolicy.TriggerState())
         assertTrue(open.shouldTrigger)
@@ -75,8 +75,6 @@ class NativeVoiceKeyPolicyTest {
         // 用户 200ms 内再按一下（仍在 1.5s 配对窗口内），即使先到 304 也必须触发退出
         val close = NativeVoiceKeyPolicy.registerDown(304, 1_660L, paired.state)
         assertTrue(close.shouldTrigger)
-        // 距上一次待确认单击已超双击窗口，属普通单击（退出豆包）而非双击
-        assertFalse(close.doubleClick)
     }
 
     @Test
@@ -111,52 +109,11 @@ class NativeVoiceKeyPolicyTest {
     }
 
     @Test
-    fun `second same family press within window upgrades to double click`() {
-        val first = NativeVoiceKeyPolicy.registerDown(327, 1_000L, NativeVoiceKeyPolicy.TriggerState())
-        assertTrue(first.shouldTrigger)
-        assertFalse(first.doubleClick)
-
-        // 200ms 双击窗口内（间隔 150ms）
-        val second = NativeVoiceKeyPolicy.registerDown(327, 1_150L, first.state)
-        assertTrue(second.shouldTrigger)
-        assertTrue(second.doubleClick)
-        assertNull(second.state.pendingSingleSinceMs)
-        assertEquals(1_150L, second.state.lastDoubleClickAtMs)
-    }
-
-    @Test
-    fun `second same family press beyond window stays plain single`() {
-        val first = NativeVoiceKeyPolicy.registerDown(328, 1_000L, NativeVoiceKeyPolicy.TriggerState())
-        val second = NativeVoiceKeyPolicy.registerDown(328, 1_500L, first.state)
-        assertTrue(second.shouldTrigger)
-        assertFalse(second.doubleClick)
-        assertEquals(1_500L, second.state.pendingSingleSinceMs)
-    }
-
-    @Test
-    fun `real car double click rhythm 245ms gap is detected`() {
-        // 真车 2026-12-31 日志实测：双击两按间隔 215~245ms，必须落在窗口内
+    fun `real car press rhythm 245ms gap triggers again`() {
+        // 真车 2026-12-31 日志实测：一次按压的两组键值间隔 215~245ms；
+        // 双击功能已移除，同家族第二次按下属新按压、立即触发（无延迟）。
         val first = NativeVoiceKeyPolicy.registerDown(304, 1_000L, NativeVoiceKeyPolicy.TriggerState())
         val second = NativeVoiceKeyPolicy.registerDown(304, 1_245L, first.state)
         assertTrue(second.shouldTrigger)
-        assertTrue(second.doubleClick)
-    }
-
-    @Test
-    fun `both paired keys after double click are suppressed`() {
-        // 双击：327@1000 + 327@1150（窗口内），随后两串配对键 304（各自间隔约 460ms）都必须被吞掉
-        val first = NativeVoiceKeyPolicy.registerDown(327, 1_000L, NativeVoiceKeyPolicy.TriggerState())
-        val double = NativeVoiceKeyPolicy.registerDown(327, 1_150L, first.state)
-        assertTrue(double.doubleClick)
-
-        val pair1 = NativeVoiceKeyPolicy.registerDown(304, 1_460L, double.state)
-        assertFalse(pair1.shouldTrigger)
-        val pair2 = NativeVoiceKeyPolicy.registerDown(304, 1_760L, pair1.state)
-        assertFalse(pair2.shouldTrigger)
-
-        // 配对窗口过后恢复正常触发
-        val next = NativeVoiceKeyPolicy.registerDown(327, 3_000L, pair2.state)
-        assertTrue(next.shouldTrigger)
-        assertFalse(next.doubleClick)
     }
 }

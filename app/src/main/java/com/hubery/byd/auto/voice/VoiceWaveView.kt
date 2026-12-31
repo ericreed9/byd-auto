@@ -11,6 +11,8 @@ import android.graphics.Shader
 import android.util.AttributeSet
 import android.view.View
 import android.view.animation.LinearInterpolator
+import androidx.core.content.ContextCompat
+import com.hubery.byd.auto.R
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.pow
@@ -190,50 +192,50 @@ class VoiceWaveView @JvmOverloads constructor(
 
         val colors = when {
             state == VoiceSessionState.ERROR -> intArrayOf(
-                Color.parseColor("#00F59E0B"),
-                Color.parseColor("#FFF59E0B"),
-                Color.parseColor("#FFF05A66"),
-                Color.parseColor("#FFF59E0B"),
-                Color.parseColor("#00F59E0B")
+                ContextCompat.getColor(context, R.color.cockpit_wave_amber_fade),
+                ContextCompat.getColor(context, R.color.cockpit_amber),
+                ContextCompat.getColor(context, R.color.cockpit_coral),
+                ContextCompat.getColor(context, R.color.cockpit_amber),
+                ContextCompat.getColor(context, R.color.cockpit_wave_amber_fade)
             )
             waveStyle == VoiceWaveStyle.SPECTRUM_BARS -> if (state == VoiceSessionState.SPEAKING) {
                 intArrayOf(
-                    Color.parseColor("#0022D3EE"),
-                    Color.parseColor("#FF2FD4A4"),
-                    Color.parseColor("#FF38BDF8"),
-                    Color.parseColor("#FF2FD4A4"),
-                    Color.parseColor("#0022D3EE")
+                    ContextCompat.getColor(context, R.color.cockpit_wave_cyan_fade),
+                    ContextCompat.getColor(context, R.color.cockpit_mint),
+                    ContextCompat.getColor(context, R.color.cockpit_cyan),
+                    ContextCompat.getColor(context, R.color.cockpit_mint),
+                    ContextCompat.getColor(context, R.color.cockpit_wave_cyan_fade)
                 )
             } else {
                 intArrayOf(
-                    Color.parseColor("#0038BDF8"),
-                    Color.parseColor("#FF22D3EE"),
-                    Color.parseColor("#FF2FD4A4"),
-                    Color.parseColor("#FF38BDF8"),
-                    Color.parseColor("#0038BDF8")
+                    ContextCompat.getColor(context, R.color.cockpit_wave_cyan_fade),
+                    ContextCompat.getColor(context, R.color.cockpit_cyan),
+                    ContextCompat.getColor(context, R.color.cockpit_mint),
+                    ContextCompat.getColor(context, R.color.cockpit_cyan),
+                    ContextCompat.getColor(context, R.color.cockpit_wave_cyan_fade)
                 )
             }
             waveStyle == VoiceWaveStyle.NEON_HORIZON -> intArrayOf(
-                Color.parseColor("#0038BDF8"),
-                Color.parseColor("#FF38BDF8"),
-                Color.parseColor("#FFA78BFA"),
-                Color.parseColor("#FFFB7185"),
-                Color.parseColor("#FF34D399"),
-                Color.parseColor("#0034D399")
+                ContextCompat.getColor(context, R.color.cockpit_wave_cyan_fade),
+                ContextCompat.getColor(context, R.color.cockpit_cyan),
+                ContextCompat.getColor(context, R.color.cockpit_purple),
+                ContextCompat.getColor(context, R.color.cockpit_pink),
+                ContextCompat.getColor(context, R.color.cockpit_mint),
+                ContextCompat.getColor(context, R.color.cockpit_wave_mint_fade)
             )
             state == VoiceSessionState.SPEAKING -> intArrayOf(
-                Color.parseColor("#0022D3EE"),
-                Color.parseColor("#FF22D3EE"),
-                Color.parseColor("#FF2FD4A4"),
-                Color.parseColor("#FF38BDF8"),
-                Color.parseColor("#0038BDF8")
+                ContextCompat.getColor(context, R.color.cockpit_wave_cyan_fade),
+                ContextCompat.getColor(context, R.color.cockpit_cyan),
+                ContextCompat.getColor(context, R.color.cockpit_mint),
+                ContextCompat.getColor(context, R.color.cockpit_cyan),
+                ContextCompat.getColor(context, R.color.cockpit_wave_cyan_fade)
             )
             else -> intArrayOf(
-                Color.parseColor("#0038BDF8"),
-                Color.parseColor("#FF38BDF8"),
-                Color.parseColor("#FF818CF8"),
-                Color.parseColor("#FFF472B6"),
-                Color.parseColor("#00F472B6")
+                ContextCompat.getColor(context, R.color.cockpit_wave_cyan_fade),
+                ContextCompat.getColor(context, R.color.cockpit_cyan),
+                ContextCompat.getColor(context, R.color.cockpit_indigo),
+                ContextCompat.getColor(context, R.color.cockpit_pink),
+                ContextCompat.getColor(context, R.color.cockpit_wave_pink_fade)
             )
         }
         val positions = if (colors.size == 6) {
@@ -246,11 +248,11 @@ class VoiceWaveView @JvmOverloads constructor(
         glowPaint.shader = strokeShader
 
         val auraMidColor = when {
-            state == VoiceSessionState.ERROR -> Color.parseColor("#3DF05A66")
-            waveStyle == VoiceWaveStyle.SPECTRUM_BARS -> Color.parseColor("#472FD4A4")
-            waveStyle == VoiceWaveStyle.NEON_HORIZON -> Color.parseColor("#528B5CF6")
-            state == VoiceSessionState.SPEAKING -> Color.parseColor("#4D2FD4A4")
-            else -> Color.parseColor("#4D6366F1")
+            state == VoiceSessionState.ERROR -> ContextCompat.getColor(context, R.color.cockpit_wave_error_aura)
+            waveStyle == VoiceWaveStyle.SPECTRUM_BARS -> ContextCompat.getColor(context, R.color.cockpit_wave_mint_aura)
+            waveStyle == VoiceWaveStyle.NEON_HORIZON -> ContextCompat.getColor(context, R.color.cockpit_wave_purple_aura)
+            state == VoiceSessionState.SPEAKING -> ContextCompat.getColor(context, R.color.cockpit_wave_mint_aura_strong)
+            else -> ContextCompat.getColor(context, R.color.cockpit_wave_indigo_aura)
         }
         auraPaint.shader = LinearGradient(
             0f,
@@ -263,10 +265,10 @@ class VoiceWaveView @JvmOverloads constructor(
         )
 
         val ribbonBaseColor = when {
-            state == VoiceSessionState.ERROR -> Color.parseColor("#2EF05A66")
-            waveStyle == VoiceWaveStyle.NEON_HORIZON -> Color.parseColor("#40A78BFA")
-            state == VoiceSessionState.SPEAKING -> Color.parseColor("#382FD4A4")
-            else -> Color.parseColor("#3838BDF8")
+            state == VoiceSessionState.ERROR -> ContextCompat.getColor(context, R.color.cockpit_wave_error_ribbon)
+            waveStyle == VoiceWaveStyle.NEON_HORIZON -> ContextCompat.getColor(context, R.color.cockpit_wave_purple_ribbon)
+            state == VoiceSessionState.SPEAKING -> ContextCompat.getColor(context, R.color.cockpit_wave_mint_ribbon)
+            else -> ContextCompat.getColor(context, R.color.cockpit_wave_cyan_ribbon)
         }
         fillRibbonPaint.shader = LinearGradient(
             0f,

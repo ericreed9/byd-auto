@@ -267,7 +267,7 @@ class BYDGuardianService : Service() {
                 val notification = NotificationCompat.Builder(this, channelId)
                     .setContentTitle("Hubery 车机助手")
                     .setContentText("守护服务正在运行 · 无障碍与悬浮球自愈")
-                    .setSmallIcon(R.drawable.ic_launcher)
+                    .setSmallIcon(R.mipmap.ic_launcher)
                     .setPriority(NotificationCompat.PRIORITY_MIN)
                     .build()
 

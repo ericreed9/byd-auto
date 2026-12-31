@@ -2,7 +2,6 @@ package com.hubery.byd.auto.ui
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.graphics.Color
 import android.os.Bundle
 import android.text.InputType
 import android.view.View
@@ -14,6 +13,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.core.view.isVisible
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.switchmaterial.SwitchMaterial
 import com.hubery.byd.auto.R
@@ -79,6 +79,8 @@ class VoiceAssistantConfigActivity : BaseActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_voice_assistant_config)
         CockpitNavRailHelper.bind(this, CockpitTab.VOICE)
+        // 本页现为应用入口：承接原总览页的启动引导、权限请求与无障碍自愈逻辑
+        AppStartupController.onAppOpened(this)
 
         bindViews()
         setupSpinners()
@@ -200,6 +202,7 @@ class VoiceAssistantConfigActivity : BaseActivity() {
 
         switchTools.isChecked = config.enableVehicleTools
         switchGreeting.isChecked = config.enableGreeting
+        etGreeting.isVisible = config.enableGreeting
         ignoreRecordDumpCallback = true
         switchRecordDump.isChecked = config.enableRecordDump
         ignoreRecordDumpCallback = false
@@ -244,6 +247,10 @@ class VoiceAssistantConfigActivity : BaseActivity() {
     }
 
     private fun bindActions() {
+        // 欢迎语开关与文本框联动：关闭时隐藏输入框
+        switchGreeting.setOnCheckedChangeListener { _, checked ->
+            etGreeting.isVisible = checked
+        }
         // 诊断开关拨动即持久化，避免只拨开关未点“保存”导致不生效。
         switchRecordDump.setOnCheckedChangeListener { _, checked ->
             if (ignoreRecordDumpCallback) return@setOnCheckedChangeListener
@@ -336,7 +343,7 @@ class VoiceAssistantConfigActivity : BaseActivity() {
 
     private fun applyBadgeStyle(view: TextView, ok: Boolean) {
         view.setBackgroundResource(if (ok) R.drawable.bg_cockpit_pill_mint else R.drawable.bg_cockpit_pill_amber)
-        view.setTextColor(Color.parseColor(if (ok) "#7CEAC7" else "#FFC66D"))
+        view.setTextColor(ContextCompat.getColor(this, if (ok) R.color.cockpit_mint_text else R.color.cockpit_amber_text))
     }
 
     override fun onRequestPermissionsResult(

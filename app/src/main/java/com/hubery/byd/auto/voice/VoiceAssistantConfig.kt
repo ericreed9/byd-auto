@@ -33,7 +33,8 @@ data class VoiceAssistantConfig(
     val enableWebSearch: Boolean = DEFAULT_ENABLE_WEB_SEARCH,
     val webSearchApiKey: String = "",
     val webSearchType: String = DEFAULT_WEB_SEARCH_TYPE,
-    val enableGreeting: Boolean = true,
+    /** 默认不播放欢迎语（用户 2026-12-31 要求），设置页可手动开启。 */
+    val enableGreeting: Boolean = false,
     val greetingText: String = DEFAULT_GREETING_TEXT,
     val idleTimeoutSeconds: Int = DEFAULT_IDLE_TIMEOUT_SECONDS,
     val customInstructions: String = "",

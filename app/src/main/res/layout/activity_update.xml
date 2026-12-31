@@ -38,7 +38,7 @@
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:singleLine="true"
-                    android:text="系统更新与诊断中心"
+                    android:text="系统中心"
                     android:textColor="@color/cockpit_text_primary"
                     android:textSize="22sp"
                     android:textStyle="bold" />
@@ -54,18 +54,6 @@
                     android:textSize="11.5sp" />
             </LinearLayout>
 
-            <TextView
-                android:id="@+id/tv_update_server_status"
-                android:layout_width="wrap_content"
-                android:layout_height="34dp"
-                android:background="@drawable/bg_cockpit_pill_mint"
-                android:gravity="center"
-                android:paddingStart="14dp"
-                android:paddingEnd="14dp"
-                android:text="@string/update_server_connecting"
-                android:textColor="@color/cockpit_mint_text"
-                android:textSize="11.5sp"
-                android:textStyle="bold" />
         </LinearLayout>
 
         <!-- Split Workspace -->
@@ -94,7 +82,6 @@
                         android:orientation="vertical"
                         android:padding="@dimen/cockpit_card_padding">
 
-
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
@@ -113,18 +100,11 @@
                             android:orientation="horizontal"
                             android:padding="12dp">
 
-                            <FrameLayout
+                            <ImageView
                                 android:layout_width="42dp"
                                 android:layout_height="42dp"
-                                android:background="@drawable/bg_cockpit_brand_emblem">
-
-                                <ImageView
-                                    android:layout_width="24dp"
-                                    android:layout_height="24dp"
-                                    android:layout_gravity="center"
-                                    android:contentDescription="@null"
-                                    android:src="@drawable/ic_cockpit_logo" />
-                            </FrameLayout>
+                                android:contentDescription="@null"
+                                android:src="@mipmap/ic_launcher" />
 
                             <LinearLayout
                                 android:layout_width="0dp"
@@ -201,7 +181,7 @@
                                 app:icon="@drawable/ic_cockpit_update"
                                 app:iconGravity="textStart"
                                 app:iconSize="16dp"
-                                app:iconTint="#FFFFFF" />
+                                app:iconTint="@color/cockpit_text_on_accent" />
                         </LinearLayout>
                     </LinearLayout>
 
@@ -235,7 +215,6 @@
                                     android:layout_height="wrap_content"
                                     android:layout_weight="1"
                                     android:orientation="vertical">
-
 
                                     <TextView
                                         android:layout_width="wrap_content"
@@ -287,7 +266,7 @@
                                 app:icon="@drawable/ic_cockpit_upload"
                                 app:iconGravity="textStart"
                                 app:iconSize="15dp"
-                                app:iconTint="#E2EEF9" />
+                                app:iconTint="@color/cockpit_text_on_accent" />
                         </LinearLayout>
                     </com.google.android.material.card.MaterialCardView>
             </LinearLayout>
@@ -309,7 +288,6 @@
                     android:layout_height="match_parent"
                     android:orientation="vertical"
                     android:padding="@dimen/cockpit_card_padding">
-
 
                     <TextView
                         android:id="@+id/tv_update_target_version"
@@ -346,7 +324,7 @@
                             android:layout_height="wrap_content"
                             android:lineSpacingExtra="5dp"
                             android:text="@string/update_waiting_description"
-                            android:textColor="#C2D2E1"
+                            android:textColor="@color/cockpit_text_secondary"
                             android:textSize="13sp" />
                     </ScrollView>
 

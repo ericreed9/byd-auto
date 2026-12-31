@@ -10,7 +10,7 @@
         android:id="@+id/v_scrim"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="#3305090F" />
+        android:background="@color/cockpit_scrim_soft" />
 
     <!-- 紧凑半透明主卡片：实际尺寸与导航栏避让由 FloatAcWindowManager 按屏幕动态计算 -->
     <LinearLayout
@@ -42,7 +42,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="车外温度 --°C"
-                android:textColor="#AFC4D8"
+                android:textColor="@color/cockpit_text_secondary"
                 android:textSize="13sp" />
 
             <Space
@@ -60,7 +60,7 @@
                 android:paddingStart="12dp"
                 android:paddingEnd="12dp"
                 android:text="空调状态同步中"
-                android:textColor="#93ABC2"
+                android:textColor="@color/cockpit_text_muted"
                 android:textSize="11sp"
                 android:textStyle="bold" />
 
@@ -84,7 +84,7 @@
             android:layout_width="match_parent"
             android:layout_height="1dp"
             android:layout_marginTop="4dp"
-            android:background="#1B2A3B" />
+            android:background="@color/cockpit_divider" />
 
         <!-- 主体：左侧导航栏 + 右侧内容区 -->
         <LinearLayout
@@ -127,7 +127,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
                         android:text="空调"
-                        android:textColor="#3EA6FF"
+                        android:textColor="@color/cockpit_blue"
                         android:textSize="13sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -155,7 +155,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
                         android:text="空调设置"
-                        android:textColor="#90A4B8"
+                        android:textColor="@color/cockpit_text_secondary"
                         android:textSize="13sp" />
                 </LinearLayout>
             </LinearLayout>
@@ -164,7 +164,7 @@
             <View
                 android:layout_width="1dp"
                 android:layout_height="match_parent"
-                android:background="#1E2E42" />
+                android:background="@color/cockpit_divider" />
 
             <!-- 右侧页面内容区 -->
             <FrameLayout

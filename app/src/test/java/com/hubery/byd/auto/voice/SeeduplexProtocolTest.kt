@@ -173,7 +173,7 @@ class SeeduplexProtocolTest {
         assertFalse(defaults.useQuicTransport)
         assertTrue(defaults.showFloatingBall)
         assertTrue(defaults.nativeVoiceKeyDoubao)
-        assertTrue(defaults.enableGreeting)
+        assertFalse(defaults.enableGreeting)
         assertEquals("Hello", defaults.greetingText)
         assertEquals(
             "wss://openspeech.bytedance.com",

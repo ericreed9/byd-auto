@@ -3,7 +3,6 @@ package com.hubery.byd.auto.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.res.ColorStateList
-import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
 import android.os.SystemClock
@@ -16,6 +15,8 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.annotation.ColorRes
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
@@ -41,15 +42,15 @@ class VehicleControlDebugActivity : BaseActivity() {
     private enum class TestStatus(
         val label: String,
         val bgRes: Int,
-        val fgColor: Int
+        @ColorRes val fgRes: Int
     ) {
-        NOT_TESTED("未测试", R.drawable.bg_cockpit_pill_neutral, Color.parseColor("#B6C3D3")),
-        RUNNING("执行中", R.drawable.bg_cockpit_pill_blue, Color.parseColor("#8FD0FF")),
-        PASS("通过", R.drawable.bg_cockpit_pill_mint, Color.parseColor("#7CEAC7")),
-        SENT("已发送", R.drawable.bg_cockpit_pill_blue, Color.parseColor("#8FD0FF")),
-        MISMATCH("回读不一致", R.drawable.bg_cockpit_pill_amber, Color.parseColor("#FFC66D")),
-        FAIL("失败", R.drawable.bg_cockpit_pill_coral, Color.parseColor("#FF8E97")),
-        UNAVAILABLE("接口不可用", R.drawable.bg_cockpit_pill_coral, Color.parseColor("#FF8E97"))
+        NOT_TESTED("未测试", R.drawable.bg_cockpit_pill_neutral, R.color.cockpit_text_secondary),
+        RUNNING("执行中", R.drawable.bg_cockpit_pill_blue, R.color.cockpit_blue_text),
+        PASS("通过", R.drawable.bg_cockpit_pill_mint, R.color.cockpit_mint_text),
+        SENT("已发送", R.drawable.bg_cockpit_pill_blue, R.color.cockpit_blue_text),
+        MISMATCH("回读不一致", R.drawable.bg_cockpit_pill_amber, R.color.cockpit_amber_text),
+        FAIL("失败", R.drawable.bg_cockpit_pill_coral, R.color.cockpit_coral_text),
+        UNAVAILABLE("接口不可用", R.drawable.bg_cockpit_pill_coral, R.color.cockpit_coral_text)
     }
 
     private class CommandState(val params: IntArray) {
@@ -81,13 +82,13 @@ class VehicleControlDebugActivity : BaseActivity() {
     private lateinit var commandContainer: LinearLayout
 
     private val colorPrimary: Int
-        get() = Color.parseColor("#F5F8FC")
+        get() = ContextCompat.getColor(this, R.color.cockpit_text_primary)
     private val colorSecondary: Int
-        get() = Color.parseColor("#B6C3D3")
+        get() = ContextCompat.getColor(this, R.color.cockpit_text_secondary)
     private val colorMuted: Int
-        get() = Color.parseColor("#8494A8")
+        get() = ContextCompat.getColor(this, R.color.cockpit_text_muted)
     private val colorAccentText: Int
-        get() = Color.parseColor("#8FD0FF")
+        get() = ContextCompat.getColor(this, R.color.cockpit_blue_text)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -215,8 +216,8 @@ class VehicleControlDebugActivity : BaseActivity() {
 
     private fun buildStatusCard(): View {
         val card = MaterialCardView(this).apply {
-            setCardBackgroundColor(Color.parseColor("#121A26"))
-            setStrokeColor(Color.parseColor("#1E2C3D"))
+            setCardBackgroundColor(ContextCompat.getColor(context, R.color.cockpit_bg_card))
+            setStrokeColor(ContextCompat.getColor(context, R.color.cockpit_border_subtle))
             strokeWidth = dp(1)
             radius = dp(16).toFloat()
             cardElevation = 0f
@@ -325,9 +326,17 @@ class VehicleControlDebugActivity : BaseActivity() {
             ).apply { marginEnd = if (index == entries.lastIndex) 0 else dp(6) }
             val active = currentFilter == group
             button.backgroundTintList = ColorStateList.valueOf(
-                Color.parseColor(if (active) "#16805F" else "#121A26")
+                ContextCompat.getColor(
+                    this,
+                    if (active) R.color.cockpit_blue_fill else R.color.cockpit_bg_card_elevated
+                )
             )
-            button.setTextColor(Color.parseColor(if (active) "#FFFFFF" else "#B6C3D3"))
+            button.setTextColor(
+                ContextCompat.getColor(
+                    this,
+                    if (active) R.color.cockpit_text_on_accent else R.color.cockpit_text_secondary
+                )
+            )
             button.setOnClickListener {
                 if (currentFilter != group) {
                     currentFilter = group
@@ -670,7 +679,7 @@ class VehicleControlDebugActivity : BaseActivity() {
         val views = rowViews[id] ?: return
         views.statusView.text = state.status.label
         views.statusView.setBackgroundResource(state.status.bgRes)
-        views.statusView.setTextColor(state.status.fgColor)
+        views.statusView.setTextColor(ContextCompat.getColor(this, state.status.fgRes))
         if (state.detail.isBlank()) {
             views.detailView.visibility = View.GONE
         } else {
@@ -679,8 +688,8 @@ class VehicleControlDebugActivity : BaseActivity() {
             views.detailView.setTextColor(
                 when (state.status) {
                     TestStatus.FAIL, TestStatus.MISMATCH, TestStatus.UNAVAILABLE ->
-                        Color.parseColor("#FFC66D")
-                    TestStatus.PASS -> Color.parseColor("#B6C3D3")
+                        ContextCompat.getColor(this, R.color.cockpit_amber_text)
+                    TestStatus.PASS -> ContextCompat.getColor(this, R.color.cockpit_text_secondary)
                     else -> colorSecondary
                 }
             )
@@ -746,7 +755,7 @@ class VehicleControlDebugActivity : BaseActivity() {
                     gravity = Gravity.CENTER
                     includeFontPadding = false
                     setTypeface(null, Typeface.BOLD)
-                    setTextColor(Color.parseColor(if (available) "#7CEAC7" else "#FF8E97"))
+                    setTextColor(ContextCompat.getColor(context, if (available) R.color.cockpit_mint_text else R.color.cockpit_coral_text))
                     setBackgroundResource(
                         if (available) R.drawable.bg_cockpit_pill_mint
                         else R.drawable.bg_cockpit_pill_coral
@@ -826,12 +835,25 @@ class VehicleControlDebugActivity : BaseActivity() {
             this.text = text
             isAllCaps = false
             textSize = 11.5f
-            setTextColor(Color.parseColor(if (primary) "#FFFFFF" else "#E2EEF9"))
+            setTextColor(
+                ContextCompat.getColor(
+                    this@VehicleControlDebugActivity,
+                    if (primary) R.color.cockpit_text_on_accent else R.color.cockpit_text_primary
+                )
+            )
             backgroundTintList = ColorStateList.valueOf(
-                Color.parseColor(if (primary) "#1B6FE0" else "#1B2A3E")
+                ContextCompat.getColor(
+                    this@VehicleControlDebugActivity,
+                    if (primary) R.color.cockpit_blue_fill else R.color.cockpit_bg_card_elevated
+                )
             )
             setStrokeColor(
-                ColorStateList.valueOf(Color.parseColor(if (primary) "#1B6FE0" else "#334E6B"))
+                ColorStateList.valueOf(
+                    ContextCompat.getColor(
+                        this@VehicleControlDebugActivity,
+                        if (primary) R.color.cockpit_blue_fill else R.color.cockpit_border_strong
+                    )
+                )
             )
             strokeWidth = dp(1)
             cornerRadius = dp(10)

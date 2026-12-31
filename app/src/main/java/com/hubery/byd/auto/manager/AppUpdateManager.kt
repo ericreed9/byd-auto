@@ -7,8 +7,11 @@ import android.os.Environment
 import com.hubery.byd.auto.BuildConfig
 import com.hubery.byd.auto.util.FileLogger
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -36,6 +39,14 @@ sealed interface UpdateCheckResult {
     data class Failed(val message: String, val cause: Throwable? = null) : UpdateCheckResult
 }
 
+/** 升级服务（GitHub Releases）连通状态，供全局状态胶囊展示。 */
+enum class UpdateServerStatus {
+    UNKNOWN,
+    CHECKING,
+    ONLINE,
+    UNAVAILABLE
+}
+
 /**
  * 通过 GitHub Releases API 检查并下载新版本。
  * 仓库由 BuildConfig.GITHUB_REPO 决定（默认 ericreed9/byd-auto）。
@@ -56,6 +67,29 @@ object AppUpdateManager {
         "release-assets.githubusercontent.com",
         "github-releases.githubusercontent.com"
     )
+
+    /** 最近一次升级服务连通状态（内存态，进程级）。 */
+    @Volatile
+    var lastServerStatus: UpdateServerStatus = UpdateServerStatus.UNKNOWN
+
+    private val probeScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    @Volatile
+    private var probeStarted = false
+
+    /** 进程内首次启动时后台探测一次升级服务连通性，供全局状态胶囊显示。 */
+    fun ensureServerProbed() {
+        synchronized(this) {
+            if (probeStarted) return
+            probeStarted = true
+        }
+        lastServerStatus = UpdateServerStatus.CHECKING
+        probeScope.launch {
+            lastServerStatus = when (checkForUpdate()) {
+                is UpdateCheckResult.Failed -> UpdateServerStatus.UNAVAILABLE
+                else -> UpdateServerStatus.ONLINE
+            }
+        }
+    }
 
     suspend fun checkForUpdate(): UpdateCheckResult = withContext(Dispatchers.IO) {
         if (GITHUB_REPO.isBlank() || !GITHUB_REPO.contains('/')) {

@@ -7,7 +7,7 @@ object VoiceAssistantConfigStore {
     private const val TAG = "VoiceConfigStore"
     private const val PREFS_NAME = "voice_assistant_prefs"
     private const val KEY_SCHEMA_VERSION = "config_schema_version"
-    private const val CURRENT_SCHEMA_VERSION = 3
+    private const val CURRENT_SCHEMA_VERSION = 4
 
     private const val KEY_API_KEY = "api_key"
     private const val KEY_DIALOG_ADDRESS = "dialog_address"
@@ -41,19 +41,20 @@ object VoiceAssistantConfigStore {
         // Migrate v1 installs (which defaulted to QUIC + openspeech mismatch) to stable WebSocket.
         val effectiveQuic = if (storedVersion < 2) false else rawQuic
 
-        // v3 migration: old installs persisted the previous greeting defaults
-        // (disabled + "你好，我在呢") whenever any setting was saved. Reset those to the new
-        // defaults (enabled + "Hello") unless the user customized the greeting text.
+        // v4 migration: greeting now defaults to OFF. Installs that persisted the old
+        // default (enabled + "Hello"/legacy text) without customizing the text are
+        // reset to disabled; a customized greeting text is kept as-is.
         val rawGreetingEnabled = prefs.getBoolean(KEY_ENABLE_GREETING, defaults.enableGreeting)
         val rawGreetingText = prefs.getString(KEY_GREETING_TEXT, null)?.trim()
-        val legacyGreetingText = rawGreetingText.isNullOrEmpty() ||
-            rawGreetingText == VoiceAssistantConfig.LEGACY_GREETING_TEXT
-        val migrateGreeting = storedVersion < 3 && legacyGreetingText
-        val effectiveGreetingEnabled = if (migrateGreeting) defaults.enableGreeting else rawGreetingEnabled
-        val effectiveGreetingText = if (migrateGreeting) {
-            defaults.greetingText
+        val customizedGreetingText = !rawGreetingText.isNullOrEmpty() &&
+            rawGreetingText != VoiceAssistantConfig.DEFAULT_GREETING_TEXT &&
+            rawGreetingText != VoiceAssistantConfig.LEGACY_GREETING_TEXT
+        val migrateGreeting = storedVersion < 4 && !customizedGreetingText
+        val effectiveGreetingEnabled = if (migrateGreeting) false else rawGreetingEnabled
+        val effectiveGreetingText = if (customizedGreetingText && rawGreetingText != null) {
+            rawGreetingText
         } else {
-            rawGreetingText?.ifEmpty { defaults.greetingText } ?: defaults.greetingText
+            defaults.greetingText
         }
 
         val config = VoiceAssistantConfig(
@@ -94,7 +95,7 @@ object VoiceAssistantConfigStore {
             if (storedVersion < 2) {
                 editor.putBoolean(KEY_USE_QUIC, effectiveQuic)
             }
-            if (storedVersion < 3) {
+            if (storedVersion < 4) {
                 editor.putBoolean(KEY_ENABLE_GREETING, effectiveGreetingEnabled)
                     .putString(KEY_GREETING_TEXT, effectiveGreetingText)
             }

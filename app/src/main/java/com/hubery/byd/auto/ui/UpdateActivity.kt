@@ -3,13 +3,15 @@ package com.hubery.byd.auto.ui
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
@@ -23,6 +25,7 @@ import com.hubery.byd.auto.manager.SilentInstallResult
 import com.hubery.byd.auto.manager.SystemInstallResult
 import com.hubery.byd.auto.manager.UpdateCheckResult
 import com.hubery.byd.auto.manager.UpdateInstallManager
+import com.hubery.byd.auto.manager.UpdateServerStatus
 import com.hubery.byd.auto.util.FileLogger
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -30,7 +33,7 @@ import java.io.File
 
 class UpdateActivity : BaseActivity() {
 
-    private lateinit var serverStatus: TextView
+    private var serverStatus: TextView? = null
     private lateinit var targetVersion: TextView
     private lateinit var updateMeta: TextView
     private lateinit var updateNotes: TextView
@@ -48,6 +51,19 @@ class UpdateActivity : BaseActivity() {
     private var activeJob: Job? = null
     private var pendingPermissionInstall = false
 
+    // 服务状态胶囊：横屏已迁至左侧导航栏常驻（rail_status_*），竖屏仍在系统中心页展示
+    private var coreStatus: TextView? = null
+    private var accStatus: TextView? = null
+    private var bridgeStatus: TextView? = null
+    private val statusHandler = Handler(Looper.getMainLooper())
+    private val statusTicker = object : Runnable {
+        override fun run() {
+            if (isFinishing || isDestroyed) return
+            renderServiceStatusPills()
+            statusHandler.postDelayed(this, STATUS_REFRESH_MS)
+        }
+    }
+
     private val unknownSourcesLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
@@ -63,6 +79,7 @@ class UpdateActivity : BaseActivity() {
         CockpitNavRailHelper.bind(this, CockpitTab.SYSTEM)
         bindViews()
         bindActions()
+        bindServiceStatusPills()
         renderCurrentVersion()
         renderLastDiagnosticUpload()
 
@@ -93,6 +110,51 @@ class UpdateActivity : BaseActivity() {
         downloadedFile?.takeIf { it.exists() }?.let {
             outState.putString(STATE_DOWNLOADED_PATH, it.absolutePath)
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // 横屏胶囊已常驻导航栏（由 BaseActivity 驱动），本页只负责竖屏页头胶囊
+        if (coreStatus != null) {
+            renderServiceStatusPills()
+            statusHandler.removeCallbacks(statusTicker)
+            statusHandler.post(statusTicker)
+        }
+    }
+
+    override fun onPause() {
+        statusHandler.removeCallbacks(statusTicker)
+        super.onPause()
+    }
+
+    /** 无障碍/权限结果回来后立即刷新胶囊。 */
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        renderServiceStatusPills()
+    }
+
+    private fun bindServiceStatusPills() {
+        coreStatus = findViewById(R.id.tv_system_core_status)
+        accStatus = findViewById(R.id.tv_system_acc_status)
+        bridgeStatus = findViewById(R.id.tv_system_bridge_status)
+        coreStatus?.setOnClickListener { SystemStatusPills.openSystemCenter(this) }
+        accStatus?.setOnClickListener { SystemStatusPills.handleAccessibilityClick(this) }
+        bridgeStatus?.setOnClickListener { SystemStatusPills.handleBridgeClick(this) }
+    }
+
+    private fun renderServiceStatusPills() {
+        val core = coreStatus ?: return
+        SystemStatusPills.apply(core, SystemStatusPills.corePill())
+        accStatus?.let { SystemStatusPills.apply(it, SystemStatusPills.accessibilityPill()) }
+        bridgeStatus?.let { SystemStatusPills.apply(it, SystemStatusPills.bridgePill()) }
+    }
+
+    private fun setServerStatusText(resId: Int) {
+        serverStatus?.setText(resId)
     }
 
     private fun bindViews() {
@@ -214,7 +276,8 @@ class UpdateActivity : BaseActivity() {
     private fun checkForUpdate() {
         activeJob?.cancel()
         setBusy(getString(R.string.update_checking))
-        serverStatus.setText(R.string.update_server_connecting)
+        setServerStatusText(R.string.update_server_connecting)
+        AppUpdateManager.lastServerStatus = UpdateServerStatus.CHECKING
         activeJob = lifecycleScope.launch {
             when (val result = AppUpdateManager.checkForUpdate()) {
                 is UpdateCheckResult.Available -> {
@@ -223,7 +286,8 @@ class UpdateActivity : BaseActivity() {
                 }
                 UpdateCheckResult.UpToDate -> {
                     release = null
-                    serverStatus.setText(R.string.update_server_online)
+                    AppUpdateManager.lastServerStatus = UpdateServerStatus.ONLINE
+                    setServerStatusText(R.string.update_server_online)
                     targetVersion.setText(R.string.update_latest_title)
                     // 当前版本号已在左侧安装卡片展示，这里不再重复“已安装 x.y.z”。
                     updateMeta.visibility = View.GONE
@@ -234,7 +298,8 @@ class UpdateActivity : BaseActivity() {
                 }
                 is UpdateCheckResult.Failed -> {
                     release = null
-                    serverStatus.setText(R.string.update_server_unavailable)
+                    AppUpdateManager.lastServerStatus = UpdateServerStatus.UNAVAILABLE
+                    setServerStatusText(R.string.update_server_unavailable)
                     targetVersion.setText(R.string.update_check_failed_title)
                     updateMeta.visibility = View.VISIBLE
                     updateMeta.text = result.message
@@ -248,7 +313,8 @@ class UpdateActivity : BaseActivity() {
     }
 
     private fun renderRelease(value: AppRelease) {
-        serverStatus.setText(R.string.update_server_online)
+        AppUpdateManager.lastServerStatus = UpdateServerStatus.ONLINE
+        setServerStatusText(R.string.update_server_online)
         targetVersion.text = getString(
             R.string.update_target_version_value,
             value.versionName
@@ -282,7 +348,7 @@ class UpdateActivity : BaseActivity() {
             ) { downloaded, total ->
                 runOnUiThread {
                     stepDownloadTag.text = "第 1 步 · 进行中"
-                    stepDownloadTag.setTextColor(Color.parseColor("#38BDF8"))
+                    stepDownloadTag.setTextColor(ContextCompat.getColor(this@UpdateActivity, R.color.cockpit_blue_text))
                     val percent = if (total > 0) {
                         ((downloaded * 100L) / total).toInt().coerceIn(0, 100)
                     } else {
@@ -329,11 +395,11 @@ class UpdateActivity : BaseActivity() {
         primaryButton.isEnabled = true
         primaryButton.setText(R.string.update_install_action)
         stepDownloadTag.text = "第 1 步 · 已完成"
-        stepDownloadTag.setTextColor(Color.parseColor("#7CEAC7"))
+        stepDownloadTag.setTextColor(ContextCompat.getColor(this, R.color.cockpit_mint_text))
         stepVerifyTag.text = "第 2 步 · 已校验"
-        stepVerifyTag.setTextColor(Color.parseColor("#7CEAC7"))
+        stepVerifyTag.setTextColor(ContextCompat.getColor(this, R.color.cockpit_mint_text))
         stepInstallTag.text = "第 3 步 · 待安装"
-        stepInstallTag.setTextColor(Color.parseColor("#38BDF8"))
+        stepInstallTag.setTextColor(ContextCompat.getColor(this, R.color.cockpit_blue_text))
     }
 
     private fun installDownloadedApk(apkFile: File) {
@@ -461,6 +527,7 @@ class UpdateActivity : BaseActivity() {
         private const val STATE_DOWNLOADED_PATH = "downloaded_path"
         private const val DIAGNOSTIC_PREFS = "diagnostics"
         private const val KEY_LAST_REPORT_ID = "last_report_id"
+        private const val STATUS_REFRESH_MS = 1000L
 
         fun createIntent(
             context: Context,

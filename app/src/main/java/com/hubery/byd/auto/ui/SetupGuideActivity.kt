@@ -1,11 +1,11 @@
 package com.hubery.byd.auto.ui
 
-import android.graphics.Color
 import android.os.Bundle
 import android.view.View
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
 import com.hubery.byd.auto.R
@@ -163,19 +163,19 @@ class SetupGuideActivity : BaseActivity() {
         if (status.adbConnected) {
             tvAdbStatus.text = "● 本地 ADB 已连接 (${status.adbPort})"
             tvAdbStatus.setBackgroundResource(R.drawable.bg_cockpit_pill_mint)
-            tvAdbStatus.setTextColor(Color.parseColor("#7CEAC7"))
+            tvAdbStatus.setTextColor(ContextCompat.getColor(this, R.color.cockpit_mint_text))
             tvAdbDetail.text = "127.0.0.1:${status.adbPort}"
-            tvAdbDetail.setTextColor(Color.parseColor("#7CEAC7"))
+            tvAdbDetail.setTextColor(ContextCompat.getColor(this, R.color.cockpit_mint_text))
         } else {
             tvAdbStatus.setText(R.string.setup_guide_adb_disconnected)
             tvAdbStatus.setBackgroundResource(R.drawable.bg_cockpit_pill_amber)
-            tvAdbStatus.setTextColor(Color.parseColor("#FFC66D"))
+            tvAdbStatus.setTextColor(ContextCompat.getColor(this, R.color.cockpit_amber_text))
             tvAdbDetail.text = when {
                 adbEnabled -> "等待 adbd 就绪，可点击“重新检测”"
                 canToggleAdb -> "点击“一键开启 ADB”，或在系统设置中手动开启"
                 else -> "缺少系统设置权限，请先完成自动授权"
             }
-            tvAdbDetail.setTextColor(Color.parseColor("#FFC66D"))
+            tvAdbDetail.setTextColor(ContextCompat.getColor(this, R.color.cockpit_amber_text))
         }
 
         renderPerm(tvPermAdb, "本地 ADB", status.adbConnected)
@@ -186,7 +186,7 @@ class SetupGuideActivity : BaseActivity() {
             accRunning -> renderPerm(tvPermAcc, "无障碍服务", true)
             status.accessibilityInSettings -> {
                 tvPermAcc.text = "⟳ 无障碍等待重连"
-                tvPermAcc.setTextColor(Color.parseColor("#FFC66D"))
+                tvPermAcc.setTextColor(ContextCompat.getColor(this, R.color.cockpit_amber_text))
             }
             else -> renderPerm(tvPermAcc, "无障碍服务", false)
         }
@@ -210,11 +210,11 @@ class SetupGuideActivity : BaseActivity() {
             } else {
                 tvSummary.text = "核心授权已完成，可进入驾驶舱"
             }
-            tvSummary.setTextColor(Color.parseColor("#7CEAC7"))
+            tvSummary.setTextColor(ContextCompat.getColor(this, R.color.cockpit_mint_text))
         } else {
             // 具体缺失项在 Step 02 的权限芯片中已逐项标出，底部只汇总数量。
             tvSummary.text = "还有 ${missingCore.size} 项核心授权未完成"
-            tvSummary.setTextColor(Color.parseColor("#FFC66D"))
+            tvSummary.setTextColor(ContextCompat.getColor(this, R.color.cockpit_amber_text))
         }
     }
 
@@ -252,7 +252,7 @@ class SetupGuideActivity : BaseActivity() {
 
     private fun renderPerm(view: TextView, label: String, ok: Boolean) {
         view.text = if (ok) "✓ $label" else "✗ $label"
-        view.setTextColor(Color.parseColor(if (ok) "#7CEAC7" else "#FFC66D"))
+        view.setTextColor(ContextCompat.getColor(this, if (ok) R.color.cockpit_mint_text else R.color.cockpit_amber_text))
     }
 
     private fun recoverAccessibilityFromUi() {

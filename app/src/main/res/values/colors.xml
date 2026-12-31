@@ -1,31 +1,90 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- 深色座舱表面层级：画布 -> 侧栏 -> 卡片 -> 浮起元素，逐级提亮，不靠重边框区分 -->
-    <color name="cockpit_bg_canvas">#070B12</color>
-    <color name="cockpit_bg_rail">#0B111A</color>
-    <color name="cockpit_bg_card">#121A26</color>
-    <color name="cockpit_bg_card_elevated">#172333</color>
-    <color name="cockpit_bg_inset">#0C131E</color>
-    <color name="cockpit_bg_dialog">#121A26</color>
-    <color name="cockpit_border_subtle">#1E2C3D</color>
-    <color name="cockpit_border_strong">#2C3F58</color>
+    <!--
+        Midnight Cockpit（星夜座舱）深色语义色板（唯一色彩来源）。
+        - 表面：同一冷蓝墨色相的明度阶梯，画布 -> 侧栏 -> 卡片 -> 浮起 -> 弹窗逐级提亮
+        - 主强调色：冰蓝，只用于可点击元素与主操作（约占 5% 面积）
+        - 语义色：绿=正常，琥珀=待处理/加热，珊瑚=异常/破坏性；紫/粉只用于语音光球渐变
+        所有界面颜色必须引用此处语义 token，不再新增 hex 字面量。
+    -->
 
-    <!-- 文字层级：主文字 / 次文字 / 弱文字。弱文字在卡片表面仍保持 >= 4.5:1 对比度 -->
-    <color name="cockpit_text_primary">#F5F8FC</color>
-    <color name="cockpit_text_secondary">#B6C3D3</color>
-    <color name="cockpit_text_muted">#8494A8</color>
+    <!-- 表面层级 -->
+    <color name="cockpit_bg_canvas">#060A12</color>
+    <color name="cockpit_bg_canvas_top">#0E1930</color>
+    <color name="cockpit_bg_canvas_mid">#080E1A</color>
+    <color name="cockpit_bg_rail">#0A101C</color>
+    <color name="cockpit_bg_card">#101827</color>
+    <color name="cockpit_bg_card_elevated">#162235</color>
+    <color name="cockpit_bg_inset">#0B111D</color>
+    <color name="cockpit_bg_dialog">#121C2E</color>
 
-    <!-- 交互色：蓝色只用于可点击元素与主操作 -->
-    <color name="cockpit_blue">#2B9CFF</color>
-    <color name="cockpit_blue_text">#8FD0FF</color>
-    <!-- 语义状态色：青=信息，绿=正常，琥珀=待处理，红=异常/破坏性操作 -->
-    <color name="cockpit_cyan">#38BDF8</color>
-    <color name="cockpit_indigo">#7C8BFF</color>
-    <color name="cockpit_indigo_text">#B4BEFF</color>
+    <!-- 浮层半透明表面（空调浮窗 / 语音胶囊） -->
+    <color name="cockpit_bg_glass_top">#F2101827</color>
+    <color name="cockpit_bg_glass_bottom">#D9060A12</color>
+    <color name="cockpit_bg_glass_card">#CC101827</color>
+    <color name="cockpit_bg_pill">#162235</color>
+
+    <!-- 分隔线与描边 -->
+    <color name="cockpit_border_subtle">#1D2B40</color>
+    <color name="cockpit_border_strong">#2E4664</color>
+    <color name="cockpit_divider">#1A2638</color>
+    <color name="cockpit_border_glass">#552E4664</color>
+
+    <!-- 文字三级：主文字 / 次文字 / 弱文字；在浮起表面仍保持 >= 4.5:1 -->
+    <color name="cockpit_text_primary">#F3F7FD</color>
+    <color name="cockpit_text_secondary">#B3C1D4</color>
+    <color name="cockpit_text_muted">#8292A8</color>
+    <color name="cockpit_text_on_accent">#FFFFFF</color>
+
+    <!-- 主强调色：冰蓝。blue 用于文字/描边，fill 用于填充（白字 >= 4.5:1） -->
+    <color name="cockpit_blue">#4FA8FF</color>
+    <color name="cockpit_blue_text">#7CC4FF</color>
+    <color name="cockpit_blue_fill">#1A6FE8</color>
+    <color name="cockpit_blue_fill_pressed">#155BC2</color>
+    <color name="cockpit_blue_fill_disabled">#24344E</color>
+
+    <!-- 辅助色与语义状态色 -->
+    <color name="cockpit_cyan">#4FC3F7</color>
+    <color name="cockpit_indigo">#6C7CFF</color>
+    <color name="cockpit_indigo_text">#A9B4FF</color>
     <color name="cockpit_mint">#2FD4A4</color>
-    <color name="cockpit_mint_text">#7CEAC7</color>
+    <color name="cockpit_mint_text">#6FE7C1</color>
     <color name="cockpit_amber">#F5A623</color>
     <color name="cockpit_amber_text">#FFC66D</color>
-    <color name="cockpit_coral">#F05A66</color>
-    <color name="cockpit_coral_text">#FF8E97</color>
+    <color name="cockpit_coral">#F2555F</color>
+    <color name="cockpit_coral_text">#FF8A92</color>
+    <color name="cockpit_pink">#F472B6</color>
+    <color name="cockpit_purple">#A78BFA</color>
+
+    <!-- 半透明 tint：胶囊 / 图标底与描边 -->
+    <color name="cockpit_blue_tint">#262E9BFF</color>
+    <color name="cockpit_blue_tint_strong">#402E9BFF</color>
+    <color name="cockpit_blue_border">#662E9BFF</color>
+    <color name="cockpit_mint_tint">#262FD4A4</color>
+    <color name="cockpit_mint_border">#662FD4A4</color>
+    <color name="cockpit_amber_tint">#26F5A623</color>
+    <color name="cockpit_amber_border">#66F5A623</color>
+    <color name="cockpit_coral_tint">#26F2555F</color>
+    <color name="cockpit_coral_border">#66F2555F</color>
+    <color name="cockpit_indigo_tint">#266C7CFF</color>
+    <color name="cockpit_indigo_border">#666C7CFF</color>
+
+    <!-- 遮罩 -->
+    <color name="cockpit_scrim_soft">#3302060C</color>
+    <color name="cockpit_scrim">#D9060A12</color>
+
+    <!-- 语音声波渐变：边缘透明、中心高亮，光晕与丝带为低透明度语义色 -->
+    <color name="cockpit_wave_amber_fade">#00F5A623</color>
+    <color name="cockpit_wave_cyan_fade">#004FC3F7</color>
+    <color name="cockpit_wave_mint_fade">#002FD4A4</color>
+    <color name="cockpit_wave_pink_fade">#00F472B6</color>
+    <color name="cockpit_wave_error_aura">#3DF2555F</color>
+    <color name="cockpit_wave_mint_aura">#472FD4A4</color>
+    <color name="cockpit_wave_purple_aura">#52A78BFA</color>
+    <color name="cockpit_wave_mint_aura_strong">#4D2FD4A4</color>
+    <color name="cockpit_wave_indigo_aura">#4D6C7CFF</color>
+    <color name="cockpit_wave_error_ribbon">#2EF2555F</color>
+    <color name="cockpit_wave_purple_ribbon">#40A78BFA</color>
+    <color name="cockpit_wave_mint_ribbon">#382FD4A4</color>
+    <color name="cockpit_wave_cyan_ribbon">#384FC3F7</color>
 </resources>

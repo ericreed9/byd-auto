@@ -65,7 +65,7 @@
                 app:icon="@drawable/ic_cockpit_plus"
                 app:iconGravity="textStart"
                 app:iconSize="16dp"
-                app:iconTint="#FFFFFF" />
+                app:iconTint="@color/cockpit_text_on_accent" />
         </LinearLayout>
 
         <!-- Mapping Cards Container -->

@@ -6,7 +6,7 @@ import android.content.Context
  * 无障碍自愈自测的跨进程标记。
  *
  * 自测会触发 `am force-stop` 杀掉本进程再重新拉起，内存状态无法保留，
- * 因此用 SharedPreferences 记录「已发起一次自测」，由重启后的 MainActivity
+ * 因此用 SharedPreferences 记录「已发起一次自测」，由重启后的入口页（语音助手）
  * 消费该标记并观察无障碍服务是否自动重新绑定，最后在界面给出明确结论。
  */
 internal object AccessibilitySelfTestStore {

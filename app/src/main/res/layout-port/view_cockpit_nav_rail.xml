@@ -13,18 +13,11 @@
     android:paddingBottom="10dp">
 
     <!-- 竖屏精简品牌区：仅保留徽标与版本号 -->
-    <FrameLayout
+    <ImageView
         android:layout_width="34dp"
         android:layout_height="34dp"
-        android:background="@drawable/bg_cockpit_brand_emblem">
-
-        <ImageView
-            android:layout_width="20dp"
-            android:layout_height="20dp"
-            android:layout_gravity="center"
-            android:contentDescription="@string/app_name"
-            android:src="@drawable/ic_cockpit_logo" />
-    </FrameLayout>
+        android:contentDescription="@string/app_name"
+        android:src="@mipmap/ic_launcher" />
 
     <TextView
         android:id="@+id/tv_rail_version"
@@ -44,47 +37,13 @@
         android:layout_height="1dp"
         android:layout_marginTop="8dp"
         android:layout_marginBottom="6dp"
-        android:background="#1A2B3D" />
+        android:background="@color/cockpit_divider" />
 
-    <!-- 6 个一级入口：图标在上、文字在下，适配窄栏 -->
+    <!-- 一级入口：图标在上、文字在下，适配窄栏；不撑满高度，状态胶囊紧随其后，避免与底部悬浮球重叠 -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
+        android:layout_height="wrap_content"
         android:orientation="vertical">
-
-        <LinearLayout
-            android:id="@+id/nav_rail_home"
-            android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:layout_marginBottom="4dp"
-            android:clickable="true"
-            android:focusable="true"
-            android:foreground="?attr/selectableItemBackground"
-            android:gravity="center"
-            android:orientation="vertical">
-
-            <ImageView
-                android:id="@+id/iv_rail_home"
-                android:layout_width="21dp"
-                android:layout_height="21dp"
-                android:contentDescription="@null"
-                android:src="@drawable/ic_cockpit_home"
-                app:tint="@color/cockpit_text_secondary" />
-
-            <TextView
-                android:id="@+id/tv_rail_home"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="3dp"
-                android:ellipsize="end"
-                android:gravity="center"
-                android:singleLine="true"
-                android:text="驾驶舱"
-                android:textColor="@color/cockpit_text_secondary"
-                android:textSize="11sp"
-                android:textStyle="bold" />
-        </LinearLayout>
 
         <LinearLayout
             android:id="@+id/nav_rail_keys"
@@ -119,7 +78,7 @@
                 android:ellipsize="end"
                 android:gravity="center"
                 android:singleLine="true"
-                android:text="方向盘按键"
+                android:text="按键映射"
                 android:textColor="@color/cockpit_text_secondary"
                 android:textSize="11sp"
                 android:textStyle="bold" />
@@ -218,11 +177,92 @@
                 android:ellipsize="end"
                 android:gravity="center"
                 android:singleLine="true"
-                android:text="系统更新"
+                android:text="系统中心"
                 android:textColor="@color/cockpit_text_secondary"
                 android:textSize="11sp"
                 android:textStyle="bold" />
         </LinearLayout>
     </LinearLayout>
+
+    <!-- 竖屏常驻运行状态胶囊：窄栏用语义圆点 + 短标签，点击交互与横屏一致 -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="5dp"
+        android:layout_marginStart="2dp"
+        android:layout_marginEnd="2dp"
+        android:background="@color/cockpit_divider" />
+
+    <TextView
+        android:id="@+id/rail_status_core"
+        android:layout_width="match_parent"
+        android:layout_height="20dp"
+        android:background="@drawable/bg_cockpit_pill_neutral"
+        android:clickable="true"
+        android:ellipsize="end"
+        android:focusable="true"
+        android:gravity="center"
+        android:maxLines="1"
+        android:paddingStart="2dp"
+        android:paddingEnd="2dp"
+        android:text="● 核心"
+        android:textColor="@color/cockpit_text_secondary"
+        android:textSize="9.5sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/rail_status_acc"
+        android:layout_width="match_parent"
+        android:layout_height="20dp"
+        android:layout_marginTop="3dp"
+        android:background="@drawable/bg_cockpit_pill_neutral"
+        android:clickable="true"
+        android:ellipsize="end"
+        android:focusable="true"
+        android:gravity="center"
+        android:maxLines="1"
+        android:paddingStart="2dp"
+        android:paddingEnd="2dp"
+        android:text="● 无障碍"
+        android:textColor="@color/cockpit_text_secondary"
+        android:textSize="9.5sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/rail_status_bridge"
+        android:layout_width="match_parent"
+        android:layout_height="20dp"
+        android:layout_marginTop="3dp"
+        android:background="@drawable/bg_cockpit_pill_neutral"
+        android:clickable="true"
+        android:ellipsize="end"
+        android:focusable="true"
+        android:gravity="center"
+        android:maxLines="1"
+        android:paddingStart="2dp"
+        android:paddingEnd="2dp"
+        android:text="○ 桥接"
+        android:textColor="@color/cockpit_text_secondary"
+        android:textSize="9.5sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/rail_status_server"
+        android:layout_width="match_parent"
+        android:layout_height="20dp"
+        android:layout_marginTop="3dp"
+        android:background="@drawable/bg_cockpit_pill_neutral"
+        android:clickable="true"
+        android:ellipsize="end"
+        android:focusable="true"
+        android:gravity="center"
+        android:maxLines="1"
+        android:paddingStart="2dp"
+        android:paddingEnd="2dp"
+        android:text="○ 升级"
+        android:textColor="@color/cockpit_text_secondary"
+        android:textSize="9.5sp"
+        android:textStyle="bold" />
 
 </LinearLayout>

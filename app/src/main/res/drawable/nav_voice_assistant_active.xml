@@ -14,8 +14,8 @@
                 android:startX="2"
                 android:startY="2"
                 android:type="linear">
-                <item android:color="#6638BDF8" android:offset="0" />
-                <item android:color="#667C8BFF" android:offset="0.5" />
+                <item android:color="#667CC4FF" android:offset="0" />
+                <item android:color="#666C7CFF" android:offset="0.5" />
                 <item android:color="#66F472B6" android:offset="1" />
             </gradient>
         </aapt:attr>
@@ -29,9 +29,9 @@
                 android:startX="5"
                 android:startY="5"
                 android:type="linear">
-                <item android:color="#22D3EE" android:offset="0" />
-                <item android:color="#6366F1" android:offset="0.52" />
-                <item android:color="#EC4899" android:offset="1" />
+                <item android:color="#7CC4FF" android:offset="0" />
+                <item android:color="#6C7CFF" android:offset="0.52" />
+                <item android:color="#F472B6" android:offset="1" />
             </gradient>
         </aapt:attr>
     </path>

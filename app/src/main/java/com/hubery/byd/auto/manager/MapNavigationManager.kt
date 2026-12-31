@@ -37,6 +37,13 @@ object MapNavigationManager {
     const val ACTION_AUTONAVI_BROADCAST = "AUTONAVI_STANDARD_BROADCAST_RECV"
     const val PROTOCOL_SEARCH_RESULT_OPERATE = 12201
 
+    // 10040（pp(Intent)）：DEST 0=家 1=公司；IS_START_NAVI=0 直接规划并开始导航（同小迪 JSON 30400 directNavi=0）。
+    // 注意：URI navi2SpecialDest 在 pp(Uri) 里硬编码 directNavi=1 且带页面码 5008/5009，必落“15 秒倒计时”确认页；
+    // 广播/JSON 路径不带页面码，directNavi=0 即“规划后直接导航”。IS_START_NAVI 合法值只有 0/1（2 会被拒）。
+    private const val DEST_TYPE_HOME = 0
+    private const val DEST_TYPE_COMPANY = 1
+    private const val START_NAVI_DIRECT = 0
+
     private val mapTargets = listOf(
         // 比亚迪车机整合版高德地图（部分版本包名为 com.baidu.mapauto、标签仍显示“高德地图”），
         // 内嵌标准 androidauto:// 语音协议，见类注释。
@@ -146,13 +153,26 @@ object MapNavigationManager {
         return mapTargets.firstOrNull { it.packageName == packageName }?.homeUri
     }
 
+    /** 10040 = 回家/去公司语音导航广播（高德 BroadcastDataHandle -> pp(Intent)）。 */
+    const val PROTOCOL_SPECIAL_POI_NAVI = 10040
+    const val EXTRA_DEST = "DEST"
+    const val EXTRA_IS_START_NAVI = "IS_START_NAVI"
+
     fun navigateHome(context: Context): Boolean {
-        return navigate(context, Destination.HOME)
+        return navigatePreset(context, Destination.HOME, DEST_TYPE_HOME)
     }
 
     fun navigateToCompany(context: Context): Boolean {
-        return navigate(context, Destination.COMPANY)
+        return navigatePreset(context, Destination.COMPANY, DEST_TYPE_COMPANY)
     }
+
+    /** 10040 广播的 extras：DEST 0=家 1=公司；IS_START_NAVI=0 规划后直接导航（无倒计时）。 */
+    internal fun buildSpecialPoiBroadcastExtras(destType: Int, isStartNavi: Int): Map<String, Any> =
+        mapOf(
+            "KEY_TYPE" to PROTOCOL_SPECIAL_POI_NAVI,
+            EXTRA_DEST to destType,
+            EXTRA_IS_START_NAVI to isStartNavi
+        )
 
     fun navigateToKeyword(context: Context, destination: String): Boolean {
         val dest = destination.trim()
@@ -218,8 +238,9 @@ object MapNavigationManager {
                 .putExtra("KEY_TYPE", PROTOCOL_SEARCH_RESULT_OPERATE)
                 .putExtra("EXTRA_PAGE_OPERATETYPE", 0)
                 .putExtra("EXTRA_CHOICE", poiIndex)
-                .putExtra("EXTRA_PAGE_TURNING", -1)
-                .putExtra("EXTRA_SCREEN_TURNING", -1)
+                // 模型约束 pageTurning/screenTurning ∈[0,1]，-1 属越界可能被拒；选择操作置 0。
+                .putExtra("EXTRA_PAGE_TURNING", 0)
+                .putExtra("EXTRA_SCREEN_TURNING", 0)
             context.sendBroadcast(intent)
             FileLogger.i(TAG, "Search result select broadcast sent poiIndex=$poiIndex to=${target.packageName}")
             true
@@ -257,11 +278,53 @@ object MapNavigationManager {
         }
     }
 
-    private fun navigate(context: Context, destination: Destination): Boolean {
+    /**
+     * 回家/去公司导航。
+     *
+     * 只发标准广播 10040（IS_START_NAVI=0，DEST 0=家/1=公司），与原生小迪语音的 JSON 30400
+     * directNavi=0 等价：不带页面码，规划后直接开始导航，无“15 秒倒计时”。
+     * 不再发 androidauto://navi2SpecialDest URI —— 那条路径在 pp(Uri) 里硬编码 directNavi=1
+     * 且带页面码 5008/5009，必然落倒计时确认页。仅当广播发送异常时才回退 URI 保底。
+     */
+    private fun navigatePreset(context: Context, destination: Destination, destType: Int): Boolean {
         val target = findInstalledTarget(context) ?: run {
             FileLogger.w(TAG, "No supported AMap package is installed")
             return false
         }
+        if (sendSpecialPoiBroadcast(context, target, destType, START_NAVI_DIRECT)) {
+            return true
+        }
+        return navigateViaUri(context, target, destination)
+    }
+
+    private fun sendSpecialPoiBroadcast(
+        context: Context,
+        target: MapTarget,
+        destType: Int,
+        isStartNavi: Int
+    ): Boolean {
+        return try {
+            val intent = Intent(ACTION_AUTONAVI_BROADCAST)
+                .setPackage(target.packageName)
+            buildSpecialPoiBroadcastExtras(destType, isStartNavi).forEach { (key, value) ->
+                when (value) {
+                    is Int -> intent.putExtra(key, value)
+                    else -> intent.putExtra(key, value.toString())
+                }
+            }
+            context.sendBroadcast(intent)
+            FileLogger.i(
+                TAG,
+                "SpecialPoi broadcast sent destType=$destType isStartNavi=$isStartNavi to=${target.packageName}"
+            )
+            true
+        } catch (e: Exception) {
+            FileLogger.e(TAG, "Failed to send special poi broadcast", e)
+            false
+        }
+    }
+
+    private fun navigateViaUri(context: Context, target: MapTarget, destination: Destination): Boolean {
         val uri = when (destination) {
             Destination.HOME -> target.homeUri
             Destination.COMPANY -> target.companyUri

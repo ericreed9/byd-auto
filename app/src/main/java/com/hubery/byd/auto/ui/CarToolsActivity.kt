@@ -6,6 +6,9 @@ import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.drawable.Drawable
 import android.os.Bundle
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.ForegroundColorSpan
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -59,7 +62,6 @@ class CarToolsActivity : BaseActivity() {
     private lateinit var tvPermAcc: TextView
     private lateinit var tvPermInstall: TextView
     private lateinit var btnGrantAll: MaterialButton
-    private lateinit var btnOpenDevSettings: MaterialButton
     private lateinit var btnOpenSetupGuide: MaterialButton
     private lateinit var btnRebootNormal: MaterialButton
     private lateinit var btnCollectBydApks: MaterialButton
@@ -111,7 +113,6 @@ class CarToolsActivity : BaseActivity() {
         tvPermAcc = findViewById(R.id.tv_perm_acc)
         tvPermInstall = findViewById(R.id.tv_perm_install)
         btnGrantAll = findViewById(R.id.btn_grant_all)
-        btnOpenDevSettings = findViewById(R.id.btn_open_dev_settings)
         btnOpenSetupGuide = findViewById(R.id.btn_open_setup_guide)
         btnRebootNormal = findViewById(R.id.btn_reboot_normal)
         btnCollectBydApks = findViewById(R.id.btn_collect_byd_apks)
@@ -121,7 +122,6 @@ class CarToolsActivity : BaseActivity() {
         tvFreezeCount = findViewById(R.id.tv_freeze_count)
         tvFreezeHint = findViewById(R.id.tv_freeze_hint)
         rvFreezeApps = findViewById(R.id.rv_freeze_apps)
-        updateAdbToggleButton()
     }
 
     private fun bindActions() {
@@ -129,7 +129,6 @@ class CarToolsActivity : BaseActivity() {
             startActivity(Intent(this, VehicleControlDebugActivity::class.java))
         }
         btnGrantAll.setOnClickListener { triggerGrantAllPermissions() }
-        btnOpenDevSettings.setOnClickListener { toggleAdbFromUi(forceEnable = null) }
         btnOpenSetupGuide.setOnClickListener {
             startActivity(Intent(this, SetupGuideActivity::class.java))
         }
@@ -202,13 +201,39 @@ class CarToolsActivity : BaseActivity() {
     }
 
     private fun applyPermPill(view: TextView, label: String, ok: Boolean) {
-        view.text = if (ok) "✓ $label" else "✗ $label"
-        view.setBackgroundResource(if (ok) R.drawable.bg_cockpit_pill_mint else R.drawable.bg_cockpit_pill_amber)
-        view.setTextColor(Color.parseColor(if (ok) "#7CEAC7" else "#FFC66D"))
+        val mark = if (ok) "✓ " else "✗ "
+        val ssb = SpannableStringBuilder()
+        ssb.append(mark)
+        ssb.setSpan(
+            ForegroundColorSpan(ContextCompat.getColor(this, if (ok) R.color.cockpit_mint_text else R.color.cockpit_amber_text)),
+            0, mark.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+        )
+        ssb.append(label)
+        ssb.setSpan(
+            ForegroundColorSpan(ContextCompat.getColor(this, R.color.cockpit_text_primary)),
+            mark.length, ssb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+        )
+        view.text = ssb
+        view.setBackgroundResource(R.drawable.bg_cockpit_pill_neutral)
+    }
+
+    /** 中性胶囊 + 彩色前缀圆点，状态只靠小圆点区分。 */
+    private fun dotPill(text: CharSequence, dotColorRes: Int): CharSequence {
+        val ssb = SpannableStringBuilder()
+        ssb.append("● ")
+        ssb.setSpan(
+            ForegroundColorSpan(ContextCompat.getColor(this, dotColorRes)),
+            0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+        )
+        ssb.append(text)
+        ssb.setSpan(
+            ForegroundColorSpan(ContextCompat.getColor(this, R.color.cockpit_text_primary)),
+            2, ssb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+        )
+        return ssb
     }
 
     private fun refreshAdbAndApps(loadApps: Boolean = true) {
-        updateAdbToggleButton()
         lifecycleScope.launch {
             val (connected, port) = withContext(Dispatchers.IO) {
                 val adb = LocalAdbClient.getInstance(applicationContext)
@@ -221,17 +246,14 @@ class CarToolsActivity : BaseActivity() {
             }
             adbConnected = connected
             if (connected) {
-                tvAdbStatus.text = getString(R.string.car_tools_adb_connected, port)
-                tvAdbStatus.setBackgroundResource(R.drawable.bg_cockpit_pill_mint)
-                tvAdbStatus.setTextColor(Color.parseColor("#7CEAC7"))
+                tvAdbStatus.text = dotPill(getString(R.string.car_tools_adb_connected, port), R.color.cockpit_mint)
+                tvAdbStatus.setBackgroundResource(R.drawable.bg_cockpit_pill_neutral)
                 tvFreezeHint.setText(R.string.car_tools_freeze_hint_ready)
             } else {
-                tvAdbStatus.setText(R.string.car_tools_adb_disconnected)
-                tvAdbStatus.setBackgroundResource(R.drawable.bg_cockpit_pill_amber)
-                tvAdbStatus.setTextColor(Color.parseColor("#FFC66D"))
+                tvAdbStatus.text = dotPill(getString(R.string.car_tools_adb_disconnected), R.color.cockpit_amber)
+                tvAdbStatus.setBackgroundResource(R.drawable.bg_cockpit_pill_neutral)
                 tvFreezeHint.setText(R.string.car_tools_freeze_hint_no_adb)
             }
-            updateAdbToggleButton()
 
             if (loadApps || allManageableApps.isEmpty()) {
                 loadManageableApps()
@@ -264,7 +286,7 @@ class CarToolsActivity : BaseActivity() {
                 val icon = try {
                     pm.getApplicationIcon(appInfo)
                 } catch (_: Exception) {
-                    ContextCompat.getDrawable(this@CarToolsActivity, R.drawable.ic_launcher)!!
+                    ContextCompat.getDrawable(this@CarToolsActivity, R.mipmap.ic_launcher)!!
                 }
                 FreezeAppItem(
                     name = label,
@@ -301,10 +323,14 @@ class CarToolsActivity : BaseActivity() {
     }
 
     private fun updateFilterButtons() {
-        val activeBg = ColorStateList.valueOf(Color.parseColor("#16805F"))
-        val inactiveBg = ColorStateList.valueOf(Color.parseColor("#121A26"))
-        val activeText = Color.parseColor("#FFFFFF")
-        val inactiveText = Color.parseColor("#B6C3D3")
+        val activeBg = ColorStateList.valueOf(
+            ContextCompat.getColor(this, R.color.cockpit_blue_fill)
+        )
+        val inactiveBg = ColorStateList.valueOf(
+            ContextCompat.getColor(this, R.color.cockpit_bg_card_elevated)
+        )
+        val activeText = ContextCompat.getColor(this, R.color.cockpit_text_on_accent)
+        val inactiveText = ContextCompat.getColor(this, R.color.cockpit_text_secondary)
 
         btnFilterAll.backgroundTintList = if (!showDisabledOnly) activeBg else inactiveBg
         btnFilterAll.setTextColor(if (!showDisabledOnly) activeText else inactiveText)
@@ -343,19 +369,6 @@ class CarToolsActivity : BaseActivity() {
         )
     }
 
-    private fun updateAdbToggleButton() {
-        if (!::btnOpenDevSettings.isInitialized) return
-        val hasSecureSettings = AdbSwitchManager.hasWriteSecureSettings(this)
-        // 权限缺失时上方权限芯片已经标红，这里按钮只保留动作名称并置灰，避免重复显示状态文案。
-        btnOpenDevSettings.isEnabled = hasSecureSettings
-        btnOpenDevSettings.alpha = if (hasSecureSettings) 1f else 0.55f
-        btnOpenDevSettings.text = if (hasSecureSettings && AdbSwitchManager.isAdbEnabled(this)) {
-            "关闭 ADB 开关"
-        } else {
-            "打开 ADB 开关"
-        }
-    }
-
     /**
      * 应用内直接切换 ADB（写 Settings.Global.adb_enabled）。
      * forceEnable 为 null 时按当前状态取反；无权限时直接提示失败，不再跳转系统设置页。
@@ -377,7 +390,6 @@ class CarToolsActivity : BaseActivity() {
             }
             if (isFinishing || isDestroyed) return@launch
             Toast.makeText(this@CarToolsActivity, result.message, Toast.LENGTH_SHORT).show()
-            updateAdbToggleButton()
             refreshAdbAndApps(loadApps = false)
             if (result.ok) {
                 // adbd 启停需要一点时间，本地 ADB 连接状态做几次延迟重试
@@ -476,7 +488,7 @@ class CarToolsActivity : BaseActivity() {
     /**
      * 纯点击触发的无障碍自愈自测：走与 Guardian 僵死态兜底完全相同的
      * am force-stop + 清服务 + relaunch 链路，等价于用户手动「强制关闭再打开」。
-     * 进程随即被杀并重启，重启后的 MainActivity 会消费自测标记并弹结果。
+     * 进程随即被杀并重启，重启后的入口页会消费自测标记并弹结果。
      */
     private fun confirmAccessibilitySelfTest() {
         if (!adbConnected) {
@@ -575,25 +587,28 @@ private class FreezeAppAdapter(
         holder.name.text = item.name
         holder.pkg.text = item.packageName
 
+        // 行内不再用彩色描边/胶囊：状态纯文字（灰=正常运行，橙=已冻结），操作按钮灰底 + 语义文字色
+        holder.card.strokeWidth = 0
+        holder.state.background = null
+        holder.button.strokeWidth = 0
         if (item.isDisabled) {
-            holder.card.strokeColor = Color.parseColor("#47F5A623")
             holder.state.setText(R.string.car_tools_state_disabled)
-            holder.state.setBackgroundResource(R.drawable.bg_cockpit_pill_amber)
-            holder.state.setTextColor(Color.parseColor("#FFC66D"))
+            val ctx = holder.itemView.context
+            holder.state.setTextColor(ContextCompat.getColor(ctx, R.color.cockpit_amber_text))
             holder.button.setText(R.string.car_tools_action_restore)
-            holder.button.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#16805F"))
-            holder.button.strokeWidth = 0
-            holder.button.setTextColor(Color.parseColor("#FFFFFF"))
+            holder.button.backgroundTintList = ColorStateList.valueOf(
+                ContextCompat.getColor(ctx, R.color.cockpit_bg_card_elevated)
+            )
+            holder.button.setTextColor(ContextCompat.getColor(ctx, R.color.cockpit_blue))
         } else {
-            holder.card.strokeColor = Color.parseColor("#1E2C3D")
             holder.state.setText(R.string.car_tools_state_enabled)
-            holder.state.setBackgroundResource(R.drawable.bg_cockpit_pill_mint)
-            holder.state.setTextColor(Color.parseColor("#7CEAC7"))
+            val ctx = holder.itemView.context
+            holder.state.setTextColor(ContextCompat.getColor(ctx, R.color.cockpit_text_muted))
             holder.button.setText(R.string.car_tools_action_freeze)
-            holder.button.backgroundTintList = ColorStateList.valueOf(Color.parseColor("#2B161B"))
-            holder.button.strokeColor = ColorStateList.valueOf(Color.parseColor("#6B2D36"))
-            holder.button.strokeWidth = (1 * holder.itemView.resources.displayMetrics.density).toInt()
-            holder.button.setTextColor(Color.parseColor("#FF8E97"))
+            holder.button.backgroundTintList = ColorStateList.valueOf(
+                ContextCompat.getColor(ctx, R.color.cockpit_bg_card_elevated)
+            )
+            holder.button.setTextColor(ContextCompat.getColor(ctx, R.color.cockpit_coral_text))
         }
 
         holder.button.setOnClickListener {

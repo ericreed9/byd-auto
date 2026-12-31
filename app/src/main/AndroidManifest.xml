@@ -74,14 +74,14 @@
     <application
         android:name=".DiagnosticApplication"
         android:label="@string/app_name"
-        android:icon="@drawable/ic_launcher"
-        android:theme="@style/Theme.AppCompat.Light.DarkActionBar"
+        android:icon="@mipmap/ic_launcher"
+        android:theme="@style/Theme.Hubery.Car"
         android:allowBackup="false"
         android:usesCleartextTraffic="true"
         android:extractNativeLibs="true">
 
         <activity
-            android:name=".ui.MainActivity"
+            android:name=".ui.VoiceAssistantConfigActivity"
             android:exported="true"
             android:theme="@style/Theme.Hubery.Car"
             android:launchMode="singleTop">
@@ -90,29 +90,20 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-
-        <activity android:name=".ui.AcControlActivity" />
         <activity
             android:name=".ui.SetupGuideActivity"
             android:exported="false"
             android:theme="@style/Theme.Hubery.Car" />
-        <activity android:name=".ui.BodyworkActivity" />
-        <activity android:name=".ui.HardwareTestActivity" />
         <activity
             android:name=".ui.VehicleControlDebugActivity"
             android:exported="false"
             android:theme="@style/Theme.Hubery.Car" />
-        <activity android:name=".ui.RuleConfigActivity" />
         <activity
             android:name=".ui.KeyConfigActivity"
             android:exported="false"
             android:theme="@style/Theme.Hubery.Car" />
         <activity
             android:name=".ui.CarToolsActivity"
-            android:exported="false"
-            android:theme="@style/Theme.Hubery.Car" />
-        <activity
-            android:name=".ui.VoiceAssistantConfigActivity"
             android:exported="false"
             android:theme="@style/Theme.Hubery.Car" />
         <activity

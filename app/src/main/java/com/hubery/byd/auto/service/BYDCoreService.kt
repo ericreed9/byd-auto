@@ -65,7 +65,7 @@ class BYDCoreService : Service() {
                 val notification = androidx.core.app.NotificationCompat.Builder(this, channelId)
                     .setContentTitle("Hubery 车机助手")
                     .setContentText("核心保活服务正在运行...")
-                    .setSmallIcon(com.hubery.byd.auto.R.drawable.ic_launcher)
+                    .setSmallIcon(com.hubery.byd.auto.R.mipmap.ic_launcher)
                     .setPriority(androidx.core.app.NotificationCompat.PRIORITY_MIN)
                     .build()
 

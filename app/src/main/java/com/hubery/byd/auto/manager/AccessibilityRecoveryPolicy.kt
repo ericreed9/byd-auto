@@ -150,7 +150,7 @@ internal object AccessibilityRecoveryPolicy {
             "sleep 1; " +
             "$clearServices; " +
             commandDisableAccessibility() + "; " +
-            "am start -n $PACKAGE_NAME/.ui.MainActivity"
+            "am start -n $PACKAGE_NAME/.ui.VoiceAssistantConfigActivity"
     }
 
     /**

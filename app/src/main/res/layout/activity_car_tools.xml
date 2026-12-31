@@ -150,7 +150,7 @@
                                         android:layout_gravity="center"
                                         android:contentDescription="@null"
                                         android:src="@drawable/ic_cockpit_chip"
-                                        app:tint="@color/cockpit_mint_text" />
+                                        app:tint="@color/cockpit_text_primary" />
                                 </FrameLayout>
                             </LinearLayout>
 
@@ -344,7 +344,7 @@
                                         android:ellipsize="end"
                                         android:singleLine="true"
                                         android:text="--"
-                                        android:textColor="@color/cockpit_mint_text"
+                                        android:textColor="@color/cockpit_text_primary"
                                         android:textSize="12sp"
                                         android:textStyle="bold" />
                                 </LinearLayout>
@@ -389,59 +389,58 @@
                                     android:id="@+id/tv_perm_secure"
                                     android:layout_width="0dp"
                                     android:layout_height="28dp"
-                                    android:layout_marginEnd="4dp"
+                                    android:layout_marginEnd="3dp"
                                     android:layout_weight="1"
-                                    android:background="@drawable/bg_cockpit_pill_mint"
+                                    android:background="@drawable/bg_cockpit_pill_neutral"
                                     android:gravity="center"
-                                    android:text="系统设置"
-                                    android:textColor="@color/cockpit_mint_text"
-                                    android:textSize="11.5sp"
+                                    android:singleLine="true"
+                                    android:text="系统设置权限"
+                                    android:textColor="@color/cockpit_text_secondary"
+                                    android:textSize="11sp"
                                     android:textStyle="bold" />
 
                                 <TextView
                                     android:id="@+id/tv_perm_overlay"
                                     android:layout_width="0dp"
                                     android:layout_height="28dp"
-                                    android:layout_marginStart="4dp"
-                                    android:layout_marginEnd="4dp"
+                                    android:layout_marginStart="3dp"
+                                    android:layout_marginEnd="3dp"
                                     android:layout_weight="1"
-                                    android:background="@drawable/bg_cockpit_pill_mint"
+                                    android:background="@drawable/bg_cockpit_pill_neutral"
                                     android:gravity="center"
+                                    android:singleLine="true"
                                     android:text="悬浮窗"
-                                    android:textColor="@color/cockpit_mint_text"
-                                    android:textSize="11.5sp"
+                                    android:textColor="@color/cockpit_text_secondary"
+                                    android:textSize="11sp"
                                     android:textStyle="bold" />
 
                                 <TextView
                                     android:id="@+id/tv_perm_acc"
                                     android:layout_width="0dp"
                                     android:layout_height="28dp"
-                                    android:layout_marginStart="4dp"
+                                    android:layout_marginStart="3dp"
+                                    android:layout_marginEnd="3dp"
                                     android:layout_weight="1"
-                                    android:background="@drawable/bg_cockpit_pill_mint"
+                                    android:background="@drawable/bg_cockpit_pill_neutral"
                                     android:gravity="center"
-                                    android:text="无障碍"
-                                    android:textColor="@color/cockpit_mint_text"
-                                    android:textSize="11.5sp"
+                                    android:singleLine="true"
+                                    android:text="无障碍服务"
+                                    android:textColor="@color/cockpit_text_secondary"
+                                    android:textSize="11sp"
                                     android:textStyle="bold" />
-                            </LinearLayout>
-
-                            <LinearLayout
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="6dp"
-                                android:orientation="horizontal">
 
                                 <TextView
                                     android:id="@+id/tv_perm_install"
                                     android:layout_width="0dp"
                                     android:layout_height="28dp"
+                                    android:layout_marginStart="3dp"
                                     android:layout_weight="1"
-                                    android:background="@drawable/bg_cockpit_pill_mint"
+                                    android:background="@drawable/bg_cockpit_pill_neutral"
                                     android:gravity="center"
+                                    android:singleLine="true"
                                     android:text="未知来源安装"
-                                    android:textColor="@color/cockpit_mint_text"
-                                    android:textSize="11.5sp"
+                                    android:textColor="@color/cockpit_text_secondary"
+                                    android:textSize="11sp"
                                     android:textStyle="bold" />
                             </LinearLayout>
 
@@ -453,28 +452,17 @@
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/btn_grant_all"
-                                    style="@style/Widget.Hubery.Button.Mint"
+                                    style="@style/Widget.Hubery.Button.Primary"
                                     android:layout_width="0dp"
                                     android:layout_height="40dp"
                                     android:layout_marginEnd="5dp"
-                                    android:layout_weight="1.15"
+                                    android:layout_weight="1"
                                     android:text="@string/car_tools_grant_all"
                                     android:textSize="11.5sp"
                                     app:icon="@drawable/ic_cockpit_shield"
                                     app:iconGravity="textStart"
                                     app:iconSize="15dp"
-                                    app:iconTint="#FFFFFF" />
-
-                                <com.google.android.material.button.MaterialButton
-                                    android:id="@+id/btn_open_dev_settings"
-                                    style="@style/Widget.Hubery.Button.Secondary"
-                                    android:layout_width="0dp"
-                                    android:layout_height="40dp"
-                                    android:layout_marginStart="5dp"
-                                    android:layout_marginEnd="5dp"
-                                    android:layout_weight="0.85"
-                                    android:text="@string/car_tools_open_dev_settings"
-                                    android:textSize="11.5sp" />
+                                    app:iconTint="@color/cockpit_text_on_accent" />
 
                                 <com.google.android.material.button.MaterialButton
                                     android:id="@+id/btn_open_setup_guide"
@@ -482,7 +470,7 @@
                                     android:layout_width="0dp"
                                     android:layout_height="40dp"
                                     android:layout_marginStart="5dp"
-                                    android:layout_weight="0.75"
+                                    android:layout_weight="1"
                                     android:text="@string/car_tools_open_setup_guide"
                                     android:textSize="11.5sp" />
                             </LinearLayout>
@@ -498,7 +486,7 @@
                                 app:icon="@drawable/ic_cockpit_shield"
                                 app:iconGravity="textStart"
                                 app:iconSize="14dp"
-                                app:iconTint="#B6C3D3" />
+                                app:iconTint="@color/cockpit_text_secondary" />
                         </LinearLayout>
                     </com.google.android.material.card.MaterialCardView>
 
@@ -507,7 +495,7 @@
                         android:layout_height="0dp"
                         android:layout_weight="1" />
 
-                    <!-- Card 3: Power Maintenance -->
+                    <!-- Card 3: System Maintenance (Reboot + Package Collector) -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -548,60 +536,24 @@
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btn_reboot_normal"
                                 style="@style/Widget.Hubery.Button.Secondary"
-                                android:layout_width="match_parent"
+                                android:layout_width="0dp"
                                 android:layout_height="38dp"
+                                android:layout_marginEnd="5dp"
+                                android:layout_weight="1"
                                 android:text="@string/car_tools_reboot"
                                 android:textSize="12sp"
                                 app:icon="@drawable/ic_cockpit_power"
                                 app:iconGravity="textStart"
                                 app:iconSize="15dp"
-                                app:iconTint="#E2EEF9" />
-                        </LinearLayout>
-                    </LinearLayout>
-
-                    <!-- Card 4: System APK Collector -->
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
-                        android:background="@drawable/bg_cockpit_card_maint"
-                        android:orientation="vertical"
-                        android:padding="14dp">
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal">
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="@string/car_tools_collect_apks_title"
-                                android:textColor="@color/cockpit_text_primary"
-                                android:textSize="14.5sp"
-                                android:textStyle="bold" />
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginStart="8dp"
-                                android:text="@string/car_tools_collect_apks_hint"
-                                android:textColor="@color/cockpit_text_muted"
-                                android:textSize="11.5sp" />
-                        </LinearLayout>
-
-                        <LinearLayout
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="10dp"
-                            android:orientation="horizontal">
+                                app:iconTint="@color/cockpit_text_on_accent" />
 
                             <com.google.android.material.button.MaterialButton
                                 android:id="@+id/btn_collect_byd_apks"
-                                style="@style/Widget.Hubery.Button.Mint"
-                                android:layout_width="match_parent"
+                                style="@style/Widget.Hubery.Button.Primary"
+                                android:layout_width="0dp"
                                 android:layout_height="38dp"
+                                android:layout_marginStart="5dp"
+                                android:layout_weight="1"
                                 android:text="@string/car_tools_collect_byd_apks"
                                 android:textSize="12sp" />
                         </LinearLayout>
@@ -674,12 +626,12 @@
                             android:id="@+id/tv_freeze_count"
                             android:layout_width="wrap_content"
                             android:layout_height="30dp"
-                            android:background="@drawable/bg_cockpit_pill_blue"
+                            android:background="@drawable/bg_cockpit_pill_neutral"
                             android:gravity="center"
                             android:paddingStart="12dp"
                             android:paddingEnd="12dp"
                             android:text="@string/car_tools_app_count_loading"
-                            android:textColor="@color/cockpit_blue_text"
+                            android:textColor="@color/cockpit_text_secondary"
                             android:textSize="11sp"
                             android:textStyle="bold" />
                     </LinearLayout>
@@ -694,7 +646,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_filter_all"
-                            style="@style/Widget.Hubery.Button.Mint"
+                            style="@style/Widget.Hubery.Button.Segment"
                             android:layout_width="wrap_content"
                             android:layout_height="32dp"
                             android:minWidth="68dp"
@@ -703,7 +655,7 @@
 
                         <com.google.android.material.button.MaterialButton
                             android:id="@+id/btn_filter_disabled"
-                            style="@style/Widget.Hubery.Button.Ghost"
+                            style="@style/Widget.Hubery.Button.Segment"
                             android:layout_width="wrap_content"
                             android:layout_height="32dp"
                             android:layout_marginStart="8dp"

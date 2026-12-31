@@ -166,14 +166,14 @@
                 android:layout_marginEnd="6dp"
                 android:layout_weight="0.82"
                 android:hint="@string/key_binding_category_label"
-                app:boxBackgroundColor="#0B131F"
+                app:boxBackgroundColor="@color/cockpit_bg_inset"
                 app:boxCornerRadiusBottomEnd="12dp"
                 app:boxCornerRadiusBottomStart="12dp"
                 app:boxCornerRadiusTopEnd="12dp"
                 app:boxCornerRadiusTopStart="12dp"
-                app:boxStrokeColor="#334E6B"
-                app:hintTextColor="#8399AE"
-                android:textColorHint="#8399AE">
+                app:boxStrokeColor="@color/cockpit_border_strong"
+                app:hintTextColor="@color/cockpit_text_secondary"
+                android:textColorHint="@color/cockpit_text_muted">
 
                 <com.google.android.material.textfield.MaterialAutoCompleteTextView
                     android:id="@+id/dropdown_binding_category"
@@ -185,7 +185,7 @@
                     android:paddingStart="14dp"
                     android:paddingEnd="10dp"
                     android:popupBackground="@drawable/bg_binding_dropdown"
-                    android:textColor="#F5F8FC"
+                    android:textColor="@color/cockpit_text_primary"
                     android:textSize="13.5sp" />
             </com.google.android.material.textfield.TextInputLayout>
 
@@ -197,14 +197,14 @@
                 android:layout_marginStart="6dp"
                 android:layout_weight="1.18"
                 android:hint="@string/key_binding_action_label"
-                app:boxBackgroundColor="#0B131F"
+                app:boxBackgroundColor="@color/cockpit_bg_inset"
                 app:boxCornerRadiusBottomEnd="12dp"
                 app:boxCornerRadiusBottomStart="12dp"
                 app:boxCornerRadiusTopEnd="12dp"
                 app:boxCornerRadiusTopStart="12dp"
-                app:boxStrokeColor="#334E6B"
-                app:hintTextColor="#8399AE"
-                android:textColorHint="#8399AE">
+                app:boxStrokeColor="@color/cockpit_border_strong"
+                app:hintTextColor="@color/cockpit_text_secondary"
+                android:textColorHint="@color/cockpit_text_muted">
 
                 <com.google.android.material.textfield.MaterialAutoCompleteTextView
                     android:id="@+id/dropdown_binding_action"
@@ -216,7 +216,7 @@
                     android:paddingStart="14dp"
                     android:paddingEnd="10dp"
                     android:popupBackground="@drawable/bg_binding_dropdown"
-                    android:textColor="#F5F8FC"
+                    android:textColor="@color/cockpit_text_primary"
                     android:textSize="13.5sp" />
             </com.google.android.material.textfield.TextInputLayout>
         </LinearLayout>
@@ -237,14 +237,14 @@
             android:layout_marginTop="12dp"
             android:hint="@string/key_binding_app_label"
             android:visibility="gone"
-            app:boxBackgroundColor="#0B131F"
+            app:boxBackgroundColor="@color/cockpit_bg_inset"
             app:boxCornerRadiusBottomEnd="12dp"
             app:boxCornerRadiusBottomStart="12dp"
             app:boxCornerRadiusTopEnd="12dp"
             app:boxCornerRadiusTopStart="12dp"
-            app:boxStrokeColor="#334E6B"
-            app:hintTextColor="#8399AE"
-            android:textColorHint="#8399AE">
+            app:boxStrokeColor="@color/cockpit_border_strong"
+            app:hintTextColor="@color/cockpit_text_secondary"
+            android:textColorHint="@color/cockpit_text_muted">
 
             <com.google.android.material.textfield.MaterialAutoCompleteTextView
                 android:id="@+id/dropdown_binding_app"
@@ -256,7 +256,7 @@
                 android:paddingStart="14dp"
                 android:paddingEnd="10dp"
                 android:popupBackground="@drawable/bg_binding_dropdown"
-                android:textColor="#F5F8FC"
+                android:textColor="@color/cockpit_text_primary"
                 android:textSize="13.5sp" />
         </com.google.android.material.textfield.TextInputLayout>
 
@@ -270,7 +270,7 @@
             android:paddingStart="14dp"
             android:paddingEnd="14dp"
             android:text="@string/key_binding_summary_empty"
-            android:textColor="#96D3FF"
+            android:textColor="@color/cockpit_blue_text"
             android:textSize="12.5sp"
             android:textStyle="bold" />
     </LinearLayout>

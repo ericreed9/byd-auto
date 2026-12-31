@@ -72,7 +72,7 @@
                 android:id="@+id/tv_binding_item_trigger"
                 android:layout_width="wrap_content"
                 android:layout_height="28dp"
-                android:background="@drawable/bg_cockpit_pill_blue"
+                android:background="@drawable/bg_cockpit_pill_neutral"
                 android:gravity="center"
                 android:minWidth="48dp"
                 android:paddingStart="10dp"
@@ -138,7 +138,7 @@
                 android:maxLines="1"
                 android:paddingStart="11dp"
                 android:paddingEnd="11dp"
-                android:textColor="#CBE7FF"
+                android:textColor="@color/cockpit_text_primary"
                 android:textSize="12.5sp"
                 android:textStyle="bold" />
 

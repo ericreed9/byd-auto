@@ -146,7 +146,7 @@ class AccessibilityRecoveryPolicyTest {
         assertTrue(cmd.startsWith("am force-stop com.hubery.byd.auto; "))
         assertTrue(cmd.contains("settings delete secure enabled_accessibility_services"))
         assertTrue(cmd.contains("settings put secure accessibility_enabled 0"))
-        assertTrue(cmd.endsWith("am start -n com.hubery.byd.auto/.ui.MainActivity"))
+        assertTrue(cmd.endsWith("am start -n com.hubery.byd.auto/.ui.VoiceAssistantConfigActivity"))
         // 不应对其它服务造成写入（此处当前仅启用本服务时走 delete）
         assertFalse(cmd.contains("settings put secure enabled_accessibility_services"))
     }

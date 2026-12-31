@@ -26,7 +26,7 @@
                 android:layout_width="24dp"
                 android:layout_height="24dp"
                 android:layout_gravity="center"
-                android:indeterminateTint="#7CEAC7" />
+                android:indeterminateTint="@color/cockpit_mint" />
 
             <TextView
                 android:id="@+id/tv_key_capture_badge"
@@ -34,7 +34,7 @@
                 android:layout_height="match_parent"
                 android:gravity="center"
                 android:text="✓"
-                android:textColor="@color/cockpit_mint_text"
+                android:textColor="@color/cockpit_text_secondary"
                 android:textSize="22sp"
                 android:textStyle="bold"
                 android:visibility="gone" />
@@ -61,7 +61,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="3dp"
                 android:text="@string/key_capture_waiting_title"
-                android:textColor="@color/cockpit_mint_text"
+                android:textColor="@color/cockpit_text_secondary"
                 android:textSize="13sp"
                 android:textStyle="bold" />
         </LinearLayout>
